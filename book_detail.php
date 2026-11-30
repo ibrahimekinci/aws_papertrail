@@ -1,6 +1,6 @@
 <?php
 
-session_start();
+require_once __DIR__ . '/includes/session_init.php';
 
 // Simple validation for the ID
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {

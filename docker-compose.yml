@@ -1,0 +1,41 @@
+# Local development only. Do not deploy this file to production; credentials are local samples.
+services:
+  app:
+    build: .
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: it_readershelf
+      DB_USER: readershelf_local
+      DB_PASSWORD: local-dev-only-password
+      DB_SSL_CA: ""
+      DB_SSL_VERIFY: "false"
+      DB_FORCE_REINIT: ${DB_FORCE_REINIT:-false}
+      UPLOAD_DIR: /mnt/papertrail-uploads
+    volumes:
+      - papertrail-local-uploads:/mnt/papertrail-uploads
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: local-dev-only-root-password
+      MYSQL_DATABASE: it_readershelf
+      MYSQL_USER: readershelf_local
+      MYSQL_PASSWORD: local-dev-only-password
+    volumes:
+      - it-readershelf-local-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-plocal-dev-only-root-password"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  papertrail-local-uploads:
+  it-readershelf-local-db:

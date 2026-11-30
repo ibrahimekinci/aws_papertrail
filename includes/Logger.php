@@ -2,8 +2,6 @@
 
 class Logger
 {
-    private static $logFile = __DIR__ . '/../app.log';
-
     public static function error(string $message, ?Throwable $exception = null): void
     {
         self::writeLog("ERROR", $message, $exception);
@@ -22,8 +20,8 @@ class Logger
         if ($exception) {
             $logMessage .= " | Exception: " . $exception->getMessage() . " | File: " . $exception->getFile() . ":" . $exception->getLine();
         }
-        $logMessage .= PHP_EOL;
 
-        file_put_contents(self::$logFile, $logMessage, FILE_APPEND);
+        // Send logs through PHP's error_log so Apache and CLI stream to stderr/CloudWatch.
+        error_log(trim($logMessage));
     }
 }
