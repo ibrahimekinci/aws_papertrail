@@ -445,15 +445,15 @@ CREATE TABLE IF NOT EXISTS `user_credentials` (
 
 --
 -- Dumping data for table `user_credentials`
---
+--.Test123456 = $2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy
 
 INSERT INTO `user_credentials` (`user_id`, `password_hash`, `updated_at`) VALUES
-(1, '$2y$10$NLxZTjFqSWlVpnMuWJVVgu/czB9/BKC0uaaA4S6EtU9WDhtJmm6fK', '2026-03-23 01:11:29'),
-(2, '$2y$10$NLxZTjFqSWlVpnMuWJVVgu/czB9/BKC0uaaA4S6EtU9WDhtJmm6fK', '2026-03-23 01:11:27'),
-(3, '$2y$10$NLxZTjFqSWlVpnMuWJVVgu/czB9/BKC0uaaA4S6EtU9WDhtJmm6fK', '2026-03-23 01:11:25'),
-(4, '$2y$10$NLxZTjFqSWlVpnMuWJVVgu/czB9/BKC0uaaA4S6EtU9WDhtJmm6fK', '2026-03-23 01:11:23'),
+(1, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 01:11:29'),
+(2, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 01:11:27'),
+(3, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 01:11:25'),
+(4, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 01:11:23'),
 (5, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 10:47:14'),
-(6, '$2y$10$NLxZTjFqSWlVpnMuWJVVgu/czB9/BKC0uaaA4S6EtU9WDhtJmm6fK', '2026-03-23 01:08:38');
+(6, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 01:08:38');
 
 --
 -- Constraints for dumped tables

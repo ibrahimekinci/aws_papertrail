@@ -18,9 +18,8 @@ services:
       DB_SSL_VERIFY: "false"
       DB_FORCE_REINIT: ${DB_FORCE_REINIT:-false}
       UPLOAD_DIR: /mnt/papertrail-uploads
-      # Local development only — never use in production
-      ADMIN_SEED_EMAIL: admin@papertrail.local
-      ADMIN_SEED_PASSWORD: AdminLocalPass123!
+      ADMIN_SEED_EMAIL: admin@test.local
+      ADMIN_SEED_PASSWORD: .Test123456
     volumes:
       - papertrail-local-uploads:/mnt/papertrail-uploads
 
@@ -34,7 +33,7 @@ services:
     volumes:
       - papertrail-local-db:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-plocal-dev-only-root-password"]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-plocal-dev-only-root-password" ]
       interval: 5s
       timeout: 5s
       retries: 20
