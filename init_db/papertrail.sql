@@ -445,7 +445,7 @@ CREATE TABLE IF NOT EXISTS `user_credentials` (
 
 --
 -- Dumping data for table `user_credentials`
---.Test123456 = $2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy
+--
 
 INSERT INTO `user_credentials` (`user_id`, `password_hash`, `updated_at`) VALUES
 (1, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 01:11:29'),
