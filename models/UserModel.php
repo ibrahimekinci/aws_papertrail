@@ -11,7 +11,7 @@ class UserModel extends BaseModel
         $this->db->begin_transaction();
 
         try {
-            $sqlUsers = "INSERT INTO users (full_name, email, created_at, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
+            $sqlUsers = "INSERT INTO users (full_name, email, role, created_at, updated_at) VALUES (?, ?, 'customer', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
             $stmtUsers = $this->db->prepare($sqlUsers);
             if (!$stmtUsers)
                 throw new Exception("Prepare failed: " . $this->db->error);

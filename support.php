@@ -1,6 +1,6 @@
 <?php
 
-session_start();
+require_once __DIR__ . '/includes/session_init.php';
 require_once __DIR__ . '/includes/Constants.php';
 
 $pageTitle = "Support";
@@ -20,15 +20,15 @@ require_once __DIR__ . '/includes/header.php';
             <div class="card-body p-4">
                 <p class="lead">We're here to help.</p>
                 <p class="text-muted">If you need assistance with your account, reporting a bug, or have any other
-                    questions regarding the ITReaderShelf platform, please reach out to our support team using the
+                    questions regarding the Paper Trail Books platform, please reach out to our support team using the
                     information below.</p>
 
                 <hr class="my-4">
 
                 <div class="mb-3">
                     <h6 class="text-uppercase text-secondary font-weight-bold">Email Support</h6>
-                    <p><a href="mailto:support@itreadershelf.com"
-                            class="text-decoration-none font-weight-bold">support@itreadershelf.com</a></p>
+                    <p><a href="mailto:support@papertrailbooks.example"
+                            class="text-decoration-none font-weight-bold">support@papertrailbooks.example</a></p>
                 </div>
 
                 <div class="mb-3">

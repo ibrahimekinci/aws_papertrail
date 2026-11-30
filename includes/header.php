@@ -8,12 +8,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>
-        <?= htmlspecialchars($pageTitle ?? "ITReaderShelf", ENT_QUOTES, 'UTF-8')?>
+        <?= htmlspecialchars(isset($pageTitle) && $pageTitle !== '' ? $pageTitle . ' | Paper Trail Books' : 'Paper Trail Books', ENT_QUOTES, 'UTF-8')?>
     </title>
-    <link rel="icon" href="/images/favicon.ico?v=2" type="image/x-icon">
-    <link rel="shortcut icon" href="/images/favicon.ico?v=2" type="image/x-icon">
-    <!-- Apple/Safari Specific -->
-    <link rel="apple-touch-icon" href="/images/favicon.ico?v=2">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230F172A'/%3E%3Cpath d='M7 8.5C7 7.67 7.67 7 8.5 7H15v18H8.5A1.5 1.5 0 0 1 7 23.5v-15Zm10-1.5h6.5c.83 0 1.5.67 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5H17V7Z' fill='%23F59E0B'/%3E%3C/svg%3E" type="image/svg+xml">
     <!-- bs -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="assets/css/style.css">
@@ -25,9 +22,14 @@
     <!-- nav -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top shadow-sm">
         <div class="container">
-            <a class="navbar-brand font-weight-bold" href="index.php">
-                <img src="images/logo.jpg" alt="<?= htmlspecialchars("ITReaderShelf", ENT_QUOTES, 'UTF-8')?> Logo"
-                    height="40" class="d-inline-block align-top" style="border-radius: 4px;">
+            <a class="navbar-brand font-weight-bold d-inline-flex align-items-center" href="index.php">
+                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none"
+                    stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2"
+                    aria-hidden="true">
+                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+                </svg>
+                <span>Paper Trail Books</span>
             </a>
 
             <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#mainNav"
@@ -50,8 +52,13 @@
                 </form>
 
                 <!-- profile dropdown -->
-                <ul class="navbar-nav ml-auto">
+                <ul class="navbar-nav ml-auto align-items-lg-center">
                     <?php if (isset($_SESSION['user_id'])): ?>
+                    <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
+                    <li class="nav-item mr-lg-2">
+                        <a class="btn btn-warning btn-sm font-weight-bold text-dark" href="admin.php">+ Add Book</a>
+                    </li>
+                    <?php endif; ?>
 
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle text-white font-weight-bold" href="#" id="accountDropdown"

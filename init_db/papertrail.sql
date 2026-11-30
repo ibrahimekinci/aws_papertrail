@@ -10,6 +10,7 @@
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
 SET time_zone = "+00:00";
+SET FOREIGN_KEY_CHECKS = 0;
 
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
@@ -17,11 +18,8 @@ SET time_zone = "+00:00";
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
 /*!40101 SET NAMES utf8mb4 */;
 
---
--- Database: `it_readershelf`
---
-CREATE DATABASE IF NOT EXISTS `it_readershelf` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `it_readershelf`;
+-- Paper Trail Books (PGM3002 Cloud Computing)
+-- Schema & Seed Data (database selected by caller / DB_NAME)
 
 -- --------------------------------------------------------
 
@@ -314,7 +312,7 @@ CREATE TABLE IF NOT EXISTS `reviews` (
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
   KEY `book_id` (`book_id`)
-) ;
+) ENGINE=InnoDB AUTO_INCREMENT=78 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `reviews`
@@ -410,6 +408,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `id` int NOT NULL AUTO_INCREMENT,
   `full_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `email` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `role` enum('customer','admin') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'customer',
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
   `is_deleted` tinyint(1) DEFAULT '0',
@@ -449,12 +448,12 @@ CREATE TABLE IF NOT EXISTS `user_credentials` (
 --
 
 INSERT INTO `user_credentials` (`user_id`, `password_hash`, `updated_at`) VALUES
-(1, '$2y$10$NLxZTjFqSWlVpnMuWJVVgu/czB9/BKC0uaaA4S6EtU9WDhtJmm6fK', '2026-03-23 01:11:29'),
-(2, '$2y$10$NLxZTjFqSWlVpnMuWJVVgu/czB9/BKC0uaaA4S6EtU9WDhtJmm6fK', '2026-03-23 01:11:27'),
-(3, '$2y$10$NLxZTjFqSWlVpnMuWJVVgu/czB9/BKC0uaaA4S6EtU9WDhtJmm6fK', '2026-03-23 01:11:25'),
-(4, '$2y$10$NLxZTjFqSWlVpnMuWJVVgu/czB9/BKC0uaaA4S6EtU9WDhtJmm6fK', '2026-03-23 01:11:23'),
+(1, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 01:11:29'),
+(2, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 01:11:27'),
+(3, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 01:11:25'),
+(4, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 01:11:23'),
 (5, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 10:47:14'),
-(6, '$2y$10$NLxZTjFqSWlVpnMuWJVVgu/czB9/BKC0uaaA4S6EtU9WDhtJmm6fK', '2026-03-23 01:08:38');
+(6, '$2y$10$giGY8tTJTvVINtR4.ROj9.7q8DAVJ.ZUs2OWWXhEhiT.aukgjeRNy', '2026-03-23 01:08:38');
 
 --
 -- Constraints for dumped tables
@@ -498,6 +497,7 @@ ALTER TABLE `reviews`
 --
 ALTER TABLE `user_credentials`
   ADD CONSTRAINT `user_credentials_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
+SET FOREIGN_KEY_CHECKS = 1;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.*
+*.log
+app.log
+error.txt
+.DS_Store
+.idea
+.vscode
+vendor
+readme.md
+Dockerfile
+.dockerignore
+docker-compose.yml

@@ -1,7 +1,8 @@
 <?php
-session_start();
+require_once __DIR__ . '/includes/session_init.php';
 if (isset($_SESSION['user_id'])) {
-    header("Location: profile.php");
+    $dest = (($_SESSION['role'] ?? 'customer') === 'admin') ? 'admin.php' : 'index.php';
+    header("Location: $dest");
     exit;
 }
 
@@ -25,12 +26,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($user && password_verify($password, $user['password_hash'])) {
                 // init session
-                $_SESSION['user_id'] = $user['id'];
+                session_regenerate_id(true);
+                $role = (($user['role'] ?? 'customer') === 'admin') ? 'admin' : 'customer';
+                $_SESSION['user_id'] = (int)$user['id'];
                 $_SESSION['full_name'] = $user['full_name'];
+                $_SESSION['role'] = $role;
 
-                Logger::info("User successfully signed in. User ID: " . $user['id'] . ", Email: " . $user['email']);
+                Logger::info("User successfully signed in. User ID: " . $user['id'] . ", Role: " . $role);
 
-                header("Location: profile.php");
+                header("Location: " . ($role === 'admin' ? 'admin.php' : 'index.php'));
                 exit;
             }
             else {

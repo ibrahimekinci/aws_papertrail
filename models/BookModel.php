@@ -203,4 +203,211 @@ class BookModel extends BaseModel
             throw new Exception("A database error occurred. We have logged the issue.");
         }
     }
+
+    public function getAllAuthors(): array
+    {
+        try {
+            $sql = "SELECT id, full_name FROM authors WHERE is_deleted = 0 ORDER BY full_name ASC";
+            $res = $this->db->query($sql);
+            $authors = [];
+            if ($res) {
+                while ($row = $res->fetch_assoc()) {
+                    $authors[] = $row;
+                }
+            }
+            return $authors;
+        }
+        catch (Exception $e) {
+            Logger::error("BookModel getAllAuthors", $e);
+            throw new Exception("A database error occurred. We have logged the issue.");
+        }
+    }
+
+    public function isbnExists(string $isbn): bool
+    {
+        try {
+            $sql = "SELECT 1 FROM books WHERE isbn = ? LIMIT 1";
+            $stmt = $this->db->prepare($sql);
+            if (!$stmt) {
+                throw new Exception("Prepare failed: " . $this->db->error);
+            }
+            $stmt->bind_param("s", $isbn);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            $exists = $res && $res->fetch_row() !== null;
+            $stmt->close();
+            return $exists;
+        }
+        catch (Exception $e) {
+            Logger::error("BookModel isbnExists", $e);
+            throw new Exception("A database error occurred. We have logged the issue.");
+        }
+    }
+
+    /**
+     * Inserts a new book and links existing and/or newly created authors inside a transaction.
+     *
+     * @param array{title:string, description:?string, cover_image_url:?string, category_id:?int, publication_year:?int, isbn:?string} $data
+     * @param int[] $authorIds
+     */
+    public function createBookWithAuthors(array $data, array $authorIds = [], string $newAuthorName = ''): int
+    {
+        $title = trim((string)($data['title'] ?? ''));
+        $description = isset($data['description']) && trim((string)$data['description']) !== ''
+            ? trim((string)$data['description'])
+            : null;
+        $coverUrl = isset($data['cover_image_url']) && trim((string)$data['cover_image_url']) !== ''
+            ? trim((string)$data['cover_image_url'])
+            : null;
+        $categoryId = isset($data['category_id']) && (int)$data['category_id'] > 0
+            ? (int)$data['category_id']
+            : null;
+        $pubYear = isset($data['publication_year']) && (int)$data['publication_year'] > 0
+            ? (int)$data['publication_year']
+            : null;
+        $isbn = isset($data['isbn']) && trim((string)$data['isbn']) !== ''
+            ? trim((string)$data['isbn'])
+            : null;
+        $newAuthor = trim($newAuthorName);
+
+        $this->db->begin_transaction();
+        try {
+            $sqlBook = "INSERT INTO books (title, description, cover_image_url, category_id, publication_year, isbn, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
+            $stmtBook = $this->db->prepare($sqlBook);
+            if (!$stmtBook) {
+                throw new Exception("Prepare failed: " . $this->db->error);
+            }
+            $stmtBook->bind_param("sssiis", $title, $description, $coverUrl, $categoryId, $pubYear, $isbn);
+            $stmtBook->execute();
+            $bookId = (int)$stmtBook->insert_id;
+            $stmtBook->close();
+
+            $resolvedAuthorIds = [];
+            foreach ($authorIds as $aid) {
+                $aidInt = (int)$aid;
+                if ($aidInt > 0 && !in_array($aidInt, $resolvedAuthorIds, true)) {
+                    $resolvedAuthorIds[] = $aidInt;
+                }
+            }
+
+            if ($newAuthor !== '') {
+                $stmtFindAuthor = $this->db->prepare(
+                    "SELECT id FROM authors WHERE LOWER(full_name) = LOWER(?) AND is_deleted = 0 LIMIT 1"
+                );
+                if (!$stmtFindAuthor) {
+                    throw new Exception("Prepare failed: " . $this->db->error);
+                }
+                $stmtFindAuthor->bind_param("s", $newAuthor);
+                $stmtFindAuthor->execute();
+                $resAuthor = $stmtFindAuthor->get_result();
+                $existingAuthor = $resAuthor ? $resAuthor->fetch_assoc() : null;
+                $stmtFindAuthor->close();
+
+                if ($existingAuthor) {
+                    $newAuthorId = (int)$existingAuthor['id'];
+                } else {
+                    $stmtAddAuthor = $this->db->prepare(
+                        "INSERT INTO authors (full_name, created_at, updated_at) VALUES (?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                    );
+                    if (!$stmtAddAuthor) {
+                        throw new Exception("Prepare failed: " . $this->db->error);
+                    }
+                    $stmtAddAuthor->bind_param("s", $newAuthor);
+                    $stmtAddAuthor->execute();
+                    $newAuthorId = (int)$stmtAddAuthor->insert_id;
+                    $stmtAddAuthor->close();
+                }
+
+                if ($newAuthorId > 0 && !in_array($newAuthorId, $resolvedAuthorIds, true)) {
+                    $resolvedAuthorIds[] = $newAuthorId;
+                }
+            }
+
+            if (!empty($resolvedAuthorIds)) {
+                $stmtLink = $this->db->prepare(
+                    "INSERT INTO book_authors (book_id, author_id, display_order) VALUES (?, ?, ?)"
+                );
+                if (!$stmtLink) {
+                    throw new Exception("Prepare failed: " . $this->db->error);
+                }
+                $order = 1;
+                foreach ($resolvedAuthorIds as $aid) {
+                    $stmtLink->bind_param("iii", $bookId, $aid, $order);
+                    $stmtLink->execute();
+                    $order++;
+                }
+                $stmtLink->close();
+            }
+
+            $this->db->commit();
+            return $bookId;
+        }
+        catch (Throwable $e) {
+            $this->db->rollback();
+            Logger::error("BookModel createBookWithAuthors", $e);
+            throw $e;
+        }
+    }
+
+    /**
+     * Permanently deletes a book and dependent rows inside a transaction.
+     * Returns the deleted book metadata (including cover_image_url) or null if not found.
+     *
+     * @return array{id:int, title:string, cover_image_url:?string}|null
+     */
+    public function deleteBookHard(int $bookId): ?array
+    {
+        try {
+            $stmtGet = $this->db->prepare("SELECT id, title, cover_image_url FROM books WHERE id = ? LIMIT 1");
+            if (!$stmtGet) {
+                throw new Exception("Prepare failed: " . $this->db->error);
+            }
+            $stmtGet->bind_param("i", $bookId);
+            $stmtGet->execute();
+            $res = $stmtGet->get_result();
+            $book = $res ? $res->fetch_assoc() : null;
+            $stmtGet->close();
+
+            if (!$book) {
+                return null;
+            }
+
+            $this->db->begin_transaction();
+            try {
+                foreach (['book_authors', 'favorites', 'reviews', 'promoted_books'] as $childTable) {
+                    $stmtChild = $this->db->prepare("DELETE FROM {$childTable} WHERE book_id = ?");
+                    if (!$stmtChild) {
+                        throw new Exception("Prepare failed: " . $this->db->error);
+                    }
+                    $stmtChild->bind_param("i", $bookId);
+                    $stmtChild->execute();
+                    $stmtChild->close();
+                }
+
+                $stmtBook = $this->db->prepare("DELETE FROM books WHERE id = ?");
+                if (!$stmtBook) {
+                    throw new Exception("Prepare failed: " . $this->db->error);
+                }
+                $stmtBook->bind_param("i", $bookId);
+                $stmtBook->execute();
+                $stmtBook->close();
+
+                $this->db->commit();
+                return [
+                    'id' => (int)$book['id'],
+                    'title' => (string)$book['title'],
+                    'cover_image_url' => $book['cover_image_url'] !== null ? (string)$book['cover_image_url'] : null,
+                ];
+            }
+            catch (Throwable $e) {
+                $this->db->rollback();
+                throw $e;
+            }
+        }
+        catch (Throwable $e) {
+            Logger::error("BookModel deleteBookHard", $e);
+            throw new Exception("A database error occurred while deleting the book.");
+        }
+    }
 }
