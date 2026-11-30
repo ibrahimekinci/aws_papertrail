@@ -15,17 +15,17 @@ RUN mkdir -p /mnt/papertrail-uploads/covers \
     && chown -R www-data:www-data /mnt/papertrail-uploads \
     && chmod 0770 /mnt/papertrail-uploads /mnt/papertrail-uploads/covers \
     && printf 'upload_max_filesize=2M\npost_max_size=3M\nmax_file_uploads=2\nexpose_php=Off\ndisplay_errors=Off\ndisplay_startup_errors=Off\nlog_errors=On\nerror_log=/dev/stderr\nsession.gc_maxlifetime=1440\n' \
-       > /usr/local/etc/php/conf.d/it-readershelf.ini
+       > /usr/local/etc/php/conf.d/papertrail.ini
 
-COPY docker/apache-security.conf /etc/apache2/conf-available/it-readershelf.conf
-RUN a2enconf it-readershelf
+COPY docker/apache-security.conf /etc/apache2/conf-available/papertrail.conf
+RUN a2enconf papertrail
 
 # Store SQL seed and bootstrapper outside Apache document root.
-COPY init_db/it_readershelf.sql /usr/local/share/it_readershelf/it_readershelf.sql
+COPY init_db/papertrail.sql /usr/local/share/papertrail/papertrail.sql
 COPY docker/db_bootstrap.php /usr/local/bin/db_bootstrap.php
 COPY docker/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 755 /usr/local/bin/docker-entrypoint.sh \
-    && chmod 644 /usr/local/bin/db_bootstrap.php /usr/local/share/it_readershelf/it_readershelf.sql
+    && chmod 644 /usr/local/bin/db_bootstrap.php /usr/local/share/papertrail/papertrail.sql
 
 WORKDIR /var/www/html
 COPY --chown=www-data:www-data *.php /var/www/html/

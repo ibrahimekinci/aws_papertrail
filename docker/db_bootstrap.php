@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 /**
- * Container startup database bootstrapper for IT ReaderShelf.
+ * Container startup database bootstrapper for Paper Trail Books.
  *
  * - Waits cleanly for MySQL reachability
  * - Acquires a MySQL advisory lock (GET_LOCK) across ECS Fargate tasks
  * - Auto-initializes schema + seed data if tables do not exist
  * - Preserves existing data when DB_FORCE_REINIT is not strictly "true"
  * - Drops and re-imports schema + seed data only when DB_FORCE_REINIT="true"
- * - Ensures php_sessions table exists for MySQL-backed PHP sessions
+ * - Ensures users.role, php_sessions table, and optional seeded admin account exist
  */
 
 $dbConfigPath = '/var/www/html/includes/db_config.php';
@@ -51,6 +51,109 @@ function ensure_sessions_table(mysqli $mysqli): void
         . ' KEY `idx_expires_at` (`expires_at`)'
         . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+}
+
+function ensure_users_role_column(mysqli $mysqli, string $dbName): void
+{
+    $stmt = $mysqli->prepare(
+        'SELECT 1 FROM information_schema.columns WHERE table_schema = ? AND table_name = ? AND column_name = ? LIMIT 1'
+    );
+    $table = 'users';
+    $col = 'role';
+    $stmt->bind_param('sss', $dbName, $table, $col);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $exists = $res && $res->fetch_row() !== null;
+    $stmt->close();
+
+    if (!$exists) {
+        $mysqli->query(
+            "ALTER TABLE `users` ADD COLUMN `role` enum('customer','admin') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'customer' AFTER `email`"
+        );
+        log_bootstrap('INFO', 'Added missing users.role column.');
+    }
+}
+
+function ensure_admin_user(mysqli $mysqli): void
+{
+    $adminEmail = env_str('ADMIN_SEED_EMAIL', '');
+    $adminPasswordRaw = getenv('ADMIN_SEED_PASSWORD');
+    $adminPassword = $adminPasswordRaw === false ? '' : $adminPasswordRaw;
+
+    if ($adminEmail === '' || $adminPassword === '') {
+        log_bootstrap('INFO', 'ADMIN_SEED_EMAIL/ADMIN_SEED_PASSWORD not configured; skipping admin seed.');
+        return;
+    }
+
+    if (filter_var($adminEmail, FILTER_VALIDATE_EMAIL) === false) {
+        throw new RuntimeException('ADMIN_SEED_EMAIL is not a valid email address.');
+    }
+
+    $mysqli->begin_transaction();
+    try {
+        $stmt = $mysqli->prepare(
+            'SELECT u.id, u.role, u.is_deleted, uc.password_hash '
+            . 'FROM users u '
+            . 'LEFT JOIN user_credentials uc ON u.id = uc.user_id '
+            . 'WHERE u.email = ? LIMIT 1'
+        );
+        $stmt->bind_param('s', $adminEmail);
+        $stmt->execute();
+        $res = $stmt->get_result();
+        $row = $res ? $res->fetch_assoc() : null;
+        $stmt->close();
+
+        if (!$row) {
+            $adminName = 'Paper Trail Admin';
+            $stmtUser = $mysqli->prepare(
+                "INSERT INTO users (full_name, email, role, created_at, updated_at) VALUES (?, ?, 'admin', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            );
+            $stmtUser->bind_param('ss', $adminName, $adminEmail);
+            $stmtUser->execute();
+            $adminId = (int)$stmtUser->insert_id;
+            $stmtUser->close();
+
+            $hash = password_hash($adminPassword, PASSWORD_DEFAULT);
+            $stmtCred = $mysqli->prepare(
+                'INSERT INTO user_credentials (user_id, password_hash, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)'
+            );
+            $stmtCred->bind_param('is', $adminId, $hash);
+            $stmtCred->execute();
+            $stmtCred->close();
+
+            $mysqli->commit();
+            log_bootstrap('INFO', "Seeded admin account (email={$adminEmail}).");
+            return;
+        }
+
+        $adminId = (int)$row['id'];
+        if (($row['role'] ?? '') !== 'admin' || (int)($row['is_deleted'] ?? 0) !== 0) {
+            $stmtUpd = $mysqli->prepare(
+                "UPDATE users SET role = 'admin', is_deleted = 0, deleted_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
+            );
+            $stmtUpd->bind_param('i', $adminId);
+            $stmtUpd->execute();
+            $stmtUpd->close();
+        }
+
+        $existingHash = $row['password_hash'] ?? null;
+        if (!is_string($existingHash) || $existingHash === '' || !password_verify($adminPassword, $existingHash)) {
+            $hash = password_hash($adminPassword, PASSWORD_DEFAULT);
+            $stmtCred = $mysqli->prepare(
+                'INSERT INTO user_credentials (user_id, password_hash, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) '
+                . 'ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), updated_at = CURRENT_TIMESTAMP'
+            );
+            $stmtCred->bind_param('is', $adminId, $hash);
+            $stmtCred->execute();
+            $stmtCred->close();
+        }
+
+        $mysqli->commit();
+        log_bootstrap('INFO', "Verified seeded admin account (email={$adminEmail}).");
+    } catch (Throwable $e) {
+        $mysqli->rollback();
+        throw $e;
+    }
 }
 
 function get_existing_core_tables(mysqli $mysqli, string $dbName, array $coreTables): array
@@ -133,9 +236,9 @@ $maxAttempts = max(1, (int)env_str('DB_WAIT_MAX_ATTEMPTS', '30'));
 $waitSeconds = max(1, (int)env_str('DB_WAIT_INTERVAL_SECONDS', '2'));
 $lockTimeout = max(5, (int)env_str('DB_LOCK_TIMEOUT_SECONDS', '60'));
 
-$sqlPath = env_str('DB_INIT_SQL_PATH', '/usr/local/share/it_readershelf/it_readershelf.sql');
+$sqlPath = env_str('DB_INIT_SQL_PATH', '/usr/local/share/papertrail/papertrail.sql');
 if (!is_file($sqlPath)) {
-    $sqlPath = __DIR__ . '/../init_db/it_readershelf.sql';
+    $sqlPath = __DIR__ . '/../init_db/papertrail.sql';
 }
 
 $sslSummary = $cfg['ssl_ca'] !== ''
@@ -172,7 +275,7 @@ if (!$mysqli instanceof mysqli) {
     exit(1);
 }
 
-$lockName = 'it_readershelf_bootstrap_' . substr(hash('sha256', $cfg['name']), 0, 16);
+$lockName = 'papertrail_bootstrap_' . substr(hash('sha256', $cfg['name']), 0, 16);
 $lockAcquired = false;
 
 try {
@@ -208,14 +311,20 @@ try {
         drop_application_tables($mysqli, $coreTables);
         import_sql_file($mysqli, $sqlPath);
         ensure_sessions_table($mysqli);
+        ensure_users_role_column($mysqli, $cfg['name']);
+        ensure_admin_user($mysqli);
         log_bootstrap('WARN', 'Database force re-initialization completed cleanly.');
     } elseif ($existingCount === 0) {
         log_bootstrap('INFO', "Database '{$cfg['name']}' has no application tables. Importing schema and seed data...");
         import_sql_file($mysqli, $sqlPath);
         ensure_sessions_table($mysqli);
+        ensure_users_role_column($mysqli, $cfg['name']);
+        ensure_admin_user($mysqli);
         log_bootstrap('INFO', 'Initial schema import, seed data load, and php_sessions setup completed.');
     } elseif ($existingCount === $expectedCount) {
         ensure_sessions_table($mysqli);
+        ensure_users_role_column($mysqli, $cfg['name']);
+        ensure_admin_user($mysqli);
         log_bootstrap('INFO', "Database '{$cfg['name']}' is already initialized (DB_FORCE_REINIT=false). Existing data preserved; php_sessions verified.");
     } else {
         $missing = array_diff($coreTables, $existingTables);

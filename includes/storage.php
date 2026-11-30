@@ -75,3 +75,26 @@ function storeUploadedCover(array $file, int $maxBytes = 2097152): string
 
     return 'image.php?f=' . $filename;
 }
+
+/**
+ * Deletes a runtime-uploaded cover stored under UPLOAD_DIR/covers.
+ * Never touches baked-in images/book_covers assets or paths outside UPLOAD_DIR/covers.
+ */
+function deleteUploadedCover(?string $coverImageUrl): bool
+{
+    if (!is_string($coverImageUrl) || !str_starts_with($coverImageUrl, 'image.php?f=')) {
+        return false;
+    }
+
+    $name = substr($coverImageUrl, strlen('image.php?f='));
+    if (!isValidUploadedImageName($name)) {
+        return false;
+    }
+
+    $path = getUploadedCoversDir() . '/' . $name;
+    if (!is_file($path)) {
+        return false;
+    }
+
+    return @unlink($path);
+}

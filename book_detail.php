@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/includes/session_init.php';
+require_once __DIR__ . '/includes/auth.php';
 
 // Simple validation for the ID
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
@@ -101,6 +102,17 @@ require_once __DIR__ . '/includes/header.php';
         <button type="button" class="fav-btn btn <?= !empty($book['is_favorited']) ? 'btn-outline-danger' : 'btn-outline-primary' ?> btn-block font-weight-bold shadow-sm py-2" data-book-id="<?= $bookId?>">
             <?= !empty($book['is_favorited']) ? '❤️ Remove from Favourites' : '🤍 Add to Favourites' ?>
         </button>
+        <?php endif; ?>
+
+        <?php if (is_admin()): ?>
+        <form action="delete_book.php" method="POST" class="mt-2"
+            onsubmit="return confirm('Permanently delete this book? This action cannot be undone.');">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')?>">
+            <input type="hidden" name="book_id" value="<?= $bookId?>">
+            <button type="submit" class="btn btn-danger btn-block font-weight-bold shadow-sm py-2">
+                Delete Book
+            </button>
+        </form>
         <?php endif; ?>
     </div>
 

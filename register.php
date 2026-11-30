@@ -1,7 +1,8 @@
 <?php
 require_once __DIR__ . '/includes/session_init.php';
 if (isset($_SESSION['user_id'])) {
-    header("Location: profile.php");
+    $dest = (($_SESSION['role'] ?? 'customer') === 'admin') ? 'admin.php' : 'index.php';
+    header("Location: $dest");
     exit;
 }
 

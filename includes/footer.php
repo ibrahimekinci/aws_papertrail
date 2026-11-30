@@ -9,9 +9,9 @@
             <!-- footer links -->
             <div class="col-md-4 mb-3">
                 <h5>
-                    <?php echo htmlspecialchars("ITReaderShelf", ENT_QUOTES, 'UTF-8'); ?>
+                    <?php echo htmlspecialchars("Paper Trail Books", ENT_QUOTES, 'UTF-8'); ?>
                 </h5>
-                <p>A specialized technical book review platform.</p>
+                <p>Cloud-hosted technical book catalog and community reviews (PGM3002 Cloud Computing).</p>
             </div>
             <div class="col-md-4 mb-3">
                 <h5>Site Map</h5>
@@ -39,7 +39,7 @@ endif; ?>
             <div class="col text-center">
                 <small>&copy;
                     <?php echo date('Y'); ?>
-                    <?php echo htmlspecialchars("ITReaderShelf", ENT_QUOTES, 'UTF-8'); ?>. All rights reserved.
+                    <?php echo htmlspecialchars("Paper Trail Books", ENT_QUOTES, 'UTF-8'); ?>. All rights reserved.
                 </small>
             </div>
         </div>

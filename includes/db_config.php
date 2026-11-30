@@ -51,7 +51,7 @@ function getDbConfig(): array
     return [
         'host' => env_str('DB_HOST', 'localhost'),
         'port' => $port,
-        'name' => env_str('DB_NAME', 'it_readershelf'),
+        'name' => env_str('DB_NAME', 'papertrail_books'),
         'user' => env_str('DB_USER', 'root'),
         'password' => $passwordRaw === false ? '' : $passwordRaw,
         'ssl_ca' => $sslCa,
