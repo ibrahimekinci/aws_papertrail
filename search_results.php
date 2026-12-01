@@ -62,7 +62,7 @@ else: ?>
         <div class="row">
             <?php foreach ($results['books'] as $book): ?>
             <div class="col-md-3 col-sm-6 mb-4">
-                <div class="card h-100 shadow-sm border-0 position-relative">
+                <div class="card book-card h-100 position-relative">
                     <!-- fav icon -->
                     <?php if (!isset($_SESSION['user_id'])): ?>
                     <a href="login.php"
@@ -90,9 +90,8 @@ else: ?>
         endif; ?>
 
                     <?php $cover = !empty($book['cover_image_url']) ? htmlspecialchars($book['cover_image_url'], ENT_QUOTES, 'UTF-8') : 'https://via.placeholder.com/300x400?text=No+Cover'; ?>
-                    <a href="book_detail.php?id=<?= $book['id']?>">
-                        <img src="<?= $cover?>" class="card-img-top" alt="Cover"
-                            style="height: 250px; object-fit: cover;">
+                    <a href="book_detail.php?id=<?= (int)$book['id']?>" class="cover-link" tabindex="-1" aria-hidden="true">
+                        <img src="<?= $cover?>" class="card-img-top book-cover" alt="" loading="lazy">
                     </a>
                     <div class="card-body p-3 d-flex flex-column">
                         <h6 class="card-title font-weight-bold text-truncate mb-1"

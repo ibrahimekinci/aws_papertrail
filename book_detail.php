@@ -82,7 +82,7 @@ require_once __DIR__ . '/includes/header.php';
     <!-- Cover Image & Rating Summary -->
     <div class="col-md-4 mb-4 text-center">
         <?php $cover = !empty($book['cover_image_url']) ? htmlspecialchars($book['cover_image_url'], ENT_QUOTES, 'UTF-8') : 'https://via.placeholder.com/400x600?text=No+Cover'; ?>
-        <img src="<?= $cover?>" class="img-fluid rounded shadow mb-3" alt="Cover"
+        <img src="<?= $cover?>" class="img-fluid rounded shadow mb-3 detail-cover" alt="Cover"
             style="max-height: 500px; object-fit: cover; width: 100%;">
 
         <div class="card border-0 shadow-sm mb-3">
