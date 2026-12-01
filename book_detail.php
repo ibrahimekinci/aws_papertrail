@@ -12,6 +12,7 @@ if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
 require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/models/BookModel.php';
 require_once __DIR__ . '/models/ReviewModel.php';
+require_once __DIR__ . '/includes/shop_helpers.php';
 
 $bookId = (int)$_GET['id'];
 $bookModel = new BookModel($db);
@@ -81,7 +82,7 @@ require_once __DIR__ . '/includes/header.php';
     <!-- Cover Image & Rating Summary -->
     <div class="col-md-4 mb-4 text-center">
         <?php $cover = !empty($book['cover_image_url']) ? htmlspecialchars($book['cover_image_url'], ENT_QUOTES, 'UTF-8') : 'https://via.placeholder.com/400x600?text=No+Cover'; ?>
-        <img src="<?= $cover?>" class="img-fluid rounded shadow mb-3" alt="Cover"
+        <img src="<?= $cover?>" class="img-fluid rounded shadow mb-3 detail-cover" alt="Cover"
             style="max-height: 500px; object-fit: cover; width: 100%;">
 
         <div class="card border-0 shadow-sm mb-3">
@@ -105,6 +106,9 @@ require_once __DIR__ . '/includes/header.php';
         <?php endif; ?>
 
         <?php if (is_admin()): ?>
+        <a href="admin_book_edit.php?id=<?= $bookId?>" class="btn btn-outline-primary btn-block font-weight-bold shadow-sm py-2 mt-2">
+            Edit Book
+        </a>
         <form action="delete_book.php" method="POST" class="mt-2"
             onsubmit="return confirm('Permanently delete this book? This action cannot be undone.');">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')?>">
@@ -131,18 +135,58 @@ require_once __DIR__ . '/includes/header.php';
             <?php endif; ?>
         </h5>
 
-        <div class="row mb-4">
-            <div class="col-md-4">
+        <?php
+        $stock = (int)($book['stock'] ?? 0);
+        $maxQty = max(1, min(20, $stock));
+        ?>
+        <div class="buy-box mb-4">
+            <div>
+                <p class="mb-0 text-muted small text-uppercase font-weight-bold">Price</p>
+                <span class="price price-lg"><?= format_price($book['price'] ?? 0)?></span>
+                <small class="text-muted ml-1">AUD</small>
+                <div class="mt-1"><?= stock_badge($stock)?></div>
+            </div>
+            <?php if (!isset($_SESSION['user_id'])): ?>
+            <a href="login.php" class="btn btn-primary btn-lg">Login to buy</a>
+            <?php elseif (!is_admin()): ?>
+                <?php if ($stock > 0): ?>
+            <form action="cart_action.php" method="POST" class="add-to-cart-form">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')?>">
+                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="book_id" value="<?= $bookId?>">
+                <label for="add-qty" class="sr-only">Quantity</label>
+                <input type="number" id="add-qty" name="quantity" value="1" min="1" max="<?= $maxQty?>"
+                    class="form-control qty-input" required>
+                <button type="submit" class="btn btn-primary btn-lg">Add to cart</button>
+            </form>
+                <?php else: ?>
+            <button type="button" class="btn btn-secondary btn-lg" disabled>Out of stock</button>
+                <?php endif; ?>
+            <?php else: ?>
+            <span class="text-muted small"><?= $stock?> in stock</span>
+            <?php endif; ?>
+        </div>
+
+        <div class="row mb-4 book-facts">
+            <div class="col-6 col-md-4">
                 <p class="mb-1 text-muted small text-uppercase font-weight-bold">Category</p>
                 <p class="font-weight-bold"><span class="badge badge-primary px-3 py-2">
                         <?= htmlspecialchars($book['category_name'] ?? 'Uncategorized', ENT_QUOTES, 'UTF-8')?>
                     </span></p>
             </div>
-            <div class="col-md-4">
-                <p class="mb-1 text-muted small text-uppercase font-weight-bold">Publication Year</p>
-                <p class="font-weight-bold"><?=(int)$book['publication_year']?></p>
+            <div class="col-6 col-md-4">
+                <p class="mb-1 text-muted small text-uppercase font-weight-bold">Publisher</p>
+                <p class="font-weight-bold"><?= htmlspecialchars((string)($book['publisher'] ?? '') !== '' ? $book['publisher'] : 'N/A', ENT_QUOTES, 'UTF-8')?></p>
             </div>
-            <div class="col-md-4">
+            <div class="col-6 col-md-4">
+                <p class="mb-1 text-muted small text-uppercase font-weight-bold">Edition</p>
+                <p class="font-weight-bold"><?= htmlspecialchars((string)($book['edition'] ?? '') !== '' ? $book['edition'] : 'N/A', ENT_QUOTES, 'UTF-8')?></p>
+            </div>
+            <div class="col-6 col-md-4">
+                <p class="mb-1 text-muted small text-uppercase font-weight-bold">Publication Year</p>
+                <p class="font-weight-bold"><?= !empty($book['publication_year']) ? (int)$book['publication_year'] : 'N/A'?></p>
+            </div>
+            <div class="col-6 col-md-4">
                 <p class="mb-1 text-muted small text-uppercase font-weight-bold">ISBN</p>
                 <p class="font-weight-bold"><?= htmlspecialchars($book['isbn'] ?? 'N/A', ENT_QUOTES, 'UTF-8')?></p>
             </div>

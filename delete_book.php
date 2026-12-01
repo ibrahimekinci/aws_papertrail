@@ -26,9 +26,11 @@ require_once __DIR__ . '/includes/Logger.php';
 require_once __DIR__ . '/models/BookModel.php';
 
 $bookId = isset($_POST['book_id']) ? (int)$_POST['book_id'] : 0;
+// Only known pages are allowed as a return target (no open redirect).
+$returnTo = (($_POST['return'] ?? '') === 'admin_books') ? 'admin_books.php' : 'index.php';
 if ($bookId <= 0) {
     $_SESSION['flash_error'] = 'Invalid book ID.';
-    header('Location: index.php');
+    header('Location: ' . $returnTo);
     exit;
 }
 
@@ -38,7 +40,7 @@ try {
     $deletedBook = $bookModel->deleteBookHard($bookId);
     if ($deletedBook === null) {
         $_SESSION['flash_error'] = 'Book not found or already deleted.';
-        header('Location: index.php');
+        header('Location: ' . $returnTo);
         exit;
     }
 
@@ -50,5 +52,5 @@ try {
     $_SESSION['flash_error'] = 'Unable to delete the selected book.';
 }
 
-header('Location: index.php');
+header('Location: ' . $returnTo);
 exit;
