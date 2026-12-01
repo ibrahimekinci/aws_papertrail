@@ -6,17 +6,22 @@ class BookModel extends BaseModel
 {
     protected string $table = 'books';
 
+    public const DEFAULT_PRICE = 29.95;
+    public const MIN_PRICE = 0.01;
+    public const MAX_PRICE = 9999.00;
+
     public function create(array $data)
     {
-        $sql = "INSERT INTO books (title, description, cover_image_url, category_id, publication_year, isbn, created_at, updated_at) 
-                VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
+        $sql = "INSERT INTO books (title, description, cover_image_url, category_id, publication_year, isbn, price, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
         $stmt = $this->db->prepare($sql);
         if (!$stmt)
             throw new Exception("Prepare failed: " . $this->db->error);
 
-        $stmt->bind_param("sssiss",
+        $price = isset($data['price']) ? (float)$data['price'] : self::DEFAULT_PRICE;
+        $stmt->bind_param("sssissd",
             $data['title'], $data['description'], $data['cover_image_url'],
-            $data['category_id'], $data['publication_year'], $data['isbn']
+            $data['category_id'], $data['publication_year'], $data['isbn'], $price
         );
         $stmt->execute();
         return $stmt->insert_id;
@@ -31,7 +36,7 @@ class BookModel extends BaseModel
     {
         try {
             // load basic info
-            $sql = "SELECT b.id, b.title, b.cover_image_url, b.description,
+            $sql = "SELECT b.id, b.title, b.cover_image_url, b.description, b.price,
                            GROUP_CONCAT(DISTINCT a.full_name SEPARATOR ', ') as author_name,
                            IFNULL(AVG(r.rating), 0) as avg_rating,
                            COUNT(DISTINCT r.id) as review_count
@@ -41,7 +46,7 @@ class BookModel extends BaseModel
                     LEFT JOIN authors a ON ba.author_id = a.id AND a.is_deleted = 0
                     LEFT JOIN reviews r ON b.id = r.book_id AND r.is_deleted = 0
                     WHERE b.is_deleted = 0
-                    GROUP BY b.id, b.title, b.cover_image_url, b.description, pb.display_order
+                    GROUP BY b.id, b.title, b.cover_image_url, b.description, b.price, pb.display_order
                     ORDER BY pb.display_order ASC
                     LIMIT ?";
             $stmt = $this->db->prepare($sql);
@@ -111,14 +116,14 @@ class BookModel extends BaseModel
 
             $favoritedSelect = $userId > 0 ? ", (SELECT COUNT(*) FROM favorites f WHERE f.book_id = b.id AND f.user_id = $userId AND f.is_deleted = 0) as is_favorited" : ", 0 as is_favorited";
 
-            $sqlBooks = "SELECT b.id, b.title, b.cover_image_url, b.description, b.publication_year,
+            $sqlBooks = "SELECT b.id, b.title, b.cover_image_url, b.description, b.publication_year, b.price,
                                 GROUP_CONCAT(DISTINCT a.full_name SEPARATOR ', ') as author_name,
                                 IFNULL(AVG(r.rating), 0) as avg_rating,
                                 COUNT(DISTINCT r.id) as review_count
                                 $favoritedSelect
                          $joins
                          WHERE $where
-                         GROUP BY b.id, b.title, b.cover_image_url, b.description, b.publication_year
+                         GROUP BY b.id, b.title, b.cover_image_url, b.description, b.publication_year, b.price
                          $orderClause";
 
             $stmtB = $this->db->prepare($sqlBooks);
@@ -247,7 +252,7 @@ class BookModel extends BaseModel
     /**
      * Inserts a new book and links existing and/or newly created authors inside a transaction.
      *
-     * @param array{title:string, description:?string, cover_image_url:?string, category_id:?int, publication_year:?int, isbn:?string} $data
+     * @param array{title:string, description:?string, cover_image_url:?string, category_id:?int, publication_year:?int, isbn:?string, price?:float} $data
      * @param int[] $authorIds
      */
     public function createBookWithAuthors(array $data, array $authorIds = [], string $newAuthorName = ''): int
@@ -268,17 +273,21 @@ class BookModel extends BaseModel
         $isbn = isset($data['isbn']) && trim((string)$data['isbn']) !== ''
             ? trim((string)$data['isbn'])
             : null;
+        $price = isset($data['price']) ? round((float)$data['price'], 2) : self::DEFAULT_PRICE;
+        if ($price < self::MIN_PRICE || $price > self::MAX_PRICE) {
+            throw new InvalidArgumentException('Price must be between 0.01 and 9999.');
+        }
         $newAuthor = trim($newAuthorName);
 
         $this->db->begin_transaction();
         try {
-            $sqlBook = "INSERT INTO books (title, description, cover_image_url, category_id, publication_year, isbn, created_at, updated_at)
-                        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
+            $sqlBook = "INSERT INTO books (title, description, cover_image_url, category_id, publication_year, isbn, price, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
             $stmtBook = $this->db->prepare($sqlBook);
             if (!$stmtBook) {
                 throw new Exception("Prepare failed: " . $this->db->error);
             }
-            $stmtBook->bind_param("sssiis", $title, $description, $coverUrl, $categoryId, $pubYear, $isbn);
+            $stmtBook->bind_param("sssiisd", $title, $description, $coverUrl, $categoryId, $pubYear, $isbn, $price);
             $stmtBook->execute();
             $bookId = (int)$stmtBook->insert_id;
             $stmtBook->close();

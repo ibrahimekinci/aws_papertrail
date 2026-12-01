@@ -1,5 +1,17 @@
 <?php
 
+require_once __DIR__ . '/auth.php';
+
+// Cart badge count for logged-in customers. A failure here must never break the page.
+$headerCartCount = 0;
+if (isset($_SESSION['user_id']) && !is_admin() && isset($db) && $db instanceof mysqli) {
+    try {
+        require_once __DIR__ . '/../models/CartModel.php';
+        $headerCartCount = (new CartModel($db))->countItems((int)$_SESSION['user_id']);
+    } catch (Throwable $e) {
+        $headerCartCount = 0;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -54,9 +66,27 @@
                 <!-- profile dropdown -->
                 <ul class="navbar-nav ml-auto align-items-lg-center">
                     <?php if (isset($_SESSION['user_id'])): ?>
-                    <?php if (($_SESSION['role'] ?? '') === 'admin'): ?>
-                    <li class="nav-item mr-lg-2">
+                    <?php if (is_admin()): ?>
+                    <li class="nav-item mr-lg-2 my-1 my-lg-0">
+                        <a class="btn btn-outline-light btn-sm font-weight-bold" href="admin_orders.php">Orders</a>
+                    </li>
+                    <li class="nav-item mr-lg-2 my-1 my-lg-0">
                         <a class="btn btn-warning btn-sm font-weight-bold text-dark" href="admin.php">+ Add Book</a>
+                    </li>
+                    <?php else: ?>
+                    <li class="nav-item mr-lg-2 my-1 my-lg-0">
+                        <a class="btn btn-outline-light btn-sm font-weight-bold nav-cart" href="cart.php"
+                            aria-label="Cart, <?= (int)$headerCartCount?> <?= (int)$headerCartCount === 1 ? 'item' : 'items'?>">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle>
+                                <path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"></path>
+                            </svg>
+                            <span>Cart</span>
+                            <?php if ($headerCartCount > 0): ?>
+                            <span class="badge badge-pill badge-cart" aria-hidden="true"><?= (int)$headerCartCount?></span>
+                            <?php endif; ?>
+                        </a>
                     </li>
                     <?php endif; ?>
 
@@ -68,6 +98,11 @@
                         </a>
                         <div class="dropdown-menu dropdown-menu-right" aria-labelledby="accountDropdown">
                             <a class="dropdown-item" href="profile.php">Profile</a>
+                            <?php if (is_admin()): ?>
+                            <a class="dropdown-item" href="admin_orders.php">Manage Orders</a>
+                            <?php else: ?>
+                            <a class="dropdown-item" href="orders.php">My Orders</a>
+                            <?php endif; ?>
                             <a class="dropdown-item" href="favorites.php">My Favourites</a>
                             <a class="dropdown-item" href="my_reviews.php">My Reviews</a>
                             <div class="dropdown-divider"></div>

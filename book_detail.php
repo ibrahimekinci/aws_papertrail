@@ -12,6 +12,7 @@ if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
 require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/models/BookModel.php';
 require_once __DIR__ . '/models/ReviewModel.php';
+require_once __DIR__ . '/includes/shop_helpers.php';
 
 $bookId = (int)$_GET['id'];
 $bookModel = new BookModel($db);
@@ -81,7 +82,7 @@ require_once __DIR__ . '/includes/header.php';
     <!-- Cover Image & Rating Summary -->
     <div class="col-md-4 mb-4 text-center">
         <?php $cover = !empty($book['cover_image_url']) ? htmlspecialchars($book['cover_image_url'], ENT_QUOTES, 'UTF-8') : 'https://via.placeholder.com/400x600?text=No+Cover'; ?>
-        <img src="<?= $cover?>" class="img-fluid rounded shadow mb-3" alt="Cover"
+        <img src="<?= $cover?>" class="img-fluid rounded shadow mb-3 detail-cover" alt="Cover"
             style="max-height: 500px; object-fit: cover; width: 100%;">
 
         <div class="card border-0 shadow-sm mb-3">
@@ -130,6 +131,27 @@ require_once __DIR__ . '/includes/header.php';
                 Unknown Author
             <?php endif; ?>
         </h5>
+
+        <div class="buy-box mb-4">
+            <div>
+                <p class="mb-0 text-muted small text-uppercase font-weight-bold">Price</p>
+                <span class="price price-lg"><?= format_price($book['price'] ?? 0)?></span>
+                <small class="text-muted ml-1">AUD</small>
+            </div>
+            <?php if (!isset($_SESSION['user_id'])): ?>
+            <a href="login.php" class="btn btn-primary btn-lg">Login to buy</a>
+            <?php elseif (!is_admin()): ?>
+            <form action="cart_action.php" method="POST" class="add-to-cart-form">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')?>">
+                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="book_id" value="<?= $bookId?>">
+                <label for="add-qty" class="sr-only">Quantity</label>
+                <input type="number" id="add-qty" name="quantity" value="1" min="1" max="20"
+                    class="form-control qty-input" required>
+                <button type="submit" class="btn btn-primary btn-lg">Add to cart</button>
+            </form>
+            <?php endif; ?>
+        </div>
 
         <div class="row mb-4">
             <div class="col-md-4">

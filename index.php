@@ -3,6 +3,7 @@
 require_once __DIR__ . '/includes/session_init.php';
 require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/models/BookModel.php';
+require_once __DIR__ . '/includes/shop_helpers.php';
 
 $bookModel = new BookModel($db);
 
@@ -94,8 +95,8 @@ else: ?>
         <div class="row" id="books-container">
             <!-- list -->
             <?php foreach ($topBooksData['books'] as $book): ?>
-            <div class="col-md-4 mb-4">
-                <div class="card h-100 shadow-sm border-0 position-relative">
+            <div class="col-sm-6 col-lg-4 mb-4">
+                <div class="card book-card h-100 position-relative">
                     <!-- fav icon -->
                     <?php if (!isset($_SESSION['user_id'])): ?>
                     <a href="login.php"
@@ -123,9 +124,8 @@ else: ?>
         endif; ?>
 
                     <?php $cover = !empty($book['cover_image_url']) ? htmlspecialchars($book['cover_image_url'], ENT_QUOTES, 'UTF-8') : 'https://via.placeholder.com/300x400?text=No+Cover'; ?>
-                    <a href="book_detail.php?id=<?= $book['id']?>">
-                        <img src="<?= $cover?>" class="card-img-top" alt="Cover"
-                            style="height: 250px; object-fit: cover;">
+                    <a href="book_detail.php?id=<?= (int)$book['id']?>" class="cover-link" tabindex="-1" aria-hidden="true">
+                        <img src="<?= $cover?>" class="card-img-top book-cover" alt="" loading="lazy">
                     </a>
                     <div class="card-body p-3 d-flex flex-column">
                         <h6 class="card-title font-weight-bold text-truncate mb-1"
@@ -152,10 +152,14 @@ else: ?>
                             </small>
                         </div>
 
-                        <p class="card-text small text-muted flex-grow-1"
-                            style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+                        <p class="card-text small text-muted flex-grow-1 line-clamp-3">
                             <?= htmlspecialchars($book['description'] ?? 'No description available.', ENT_QUOTES, 'UTF-8')?>
                         </p>
+
+                        <div class="book-card-footer">
+                            <span class="price"><?= format_price($book['price'] ?? 0)?></span>
+                            <a href="book_detail.php?id=<?= (int)$book['id']?>" class="btn btn-sm btn-outline-primary">View</a>
+                        </div>
                     </div>
                 </div>
             </div>

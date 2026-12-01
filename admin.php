@@ -26,6 +26,7 @@ $form = [
     'new_author' => '',
     'publication_year' => '',
     'isbn' => '',
+    'price' => number_format(BookModel::DEFAULT_PRICE, 2, '.', ''),
 ];
 
 try {
@@ -47,6 +48,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $form['new_author'] = trim((string)($_POST['new_author'] ?? ''));
         $form['publication_year'] = trim((string)($_POST['publication_year'] ?? ''));
         $form['isbn'] = trim((string)($_POST['isbn'] ?? ''));
+        $form['price'] = trim((string)($_POST['price'] ?? ''));
+
+        $priceValid = preg_match('/^\d{1,4}(\.\d{1,2})?$/', $form['price']) === 1
+            && (float)$form['price'] >= BookModel::MIN_PRICE
+            && (float)$form['price'] <= BookModel::MAX_PRICE;
 
         $authorId = $form['author_id'] !== '' ? (int)$form['author_id'] : 0;
         $categoryId = $form['category_id'] !== '' ? (int)$form['category_id'] : 0;
@@ -63,6 +69,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'ISBN must be 20 characters or fewer.';
         } elseif ($form['publication_year'] !== '' && (!ctype_digit($form['publication_year']) || (int)$form['publication_year'] < 1450 || (int)$form['publication_year'] > 2100)) {
             $error = 'Publication year must be a valid year between 1450 and 2100.';
+        } elseif (!$priceValid) {
+            $error = 'Price must be a number between 0.01 and 9999 (up to 2 decimal places).';
         } elseif ($form['isbn'] !== '' && $bookModel->isbnExists($form['isbn'])) {
             $error = 'A book with this ISBN already exists.';
         } else {
@@ -80,6 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'category_id' => $categoryId > 0 ? $categoryId : null,
                         'publication_year' => $form['publication_year'] !== '' ? (int)$form['publication_year'] : null,
                         'isbn' => $form['isbn'] !== '' ? $form['isbn'] : null,
+                        'price' => (float)$form['price'],
                     ],
                     $authorId > 0 ? [$authorId] : [],
                     $form['new_author']
@@ -98,6 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'new_author' => '',
                     'publication_year' => '',
                     'isbn' => '',
+                    'price' => number_format(BookModel::DEFAULT_PRICE, 2, '.', ''),
                 ];
             } catch (Throwable $e) {
                 if ($uploadedCoverUrl !== null) {
@@ -176,7 +186,7 @@ require_once __DIR__ . '/includes/header.php';
                     </div>
 
                     <div class="form-row">
-                        <div class="form-group col-md-4">
+                        <div class="form-group col-md-3">
                             <label for="category_id" class="font-weight-bold text-secondary">Category</label>
                             <select name="category_id" id="category_id" class="custom-select bg-light border-0 shadow-sm">
                                 <option value="">-- Uncategorized --</option>
@@ -187,13 +197,24 @@ require_once __DIR__ . '/includes/header.php';
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group col-md-4">
+                        <div class="form-group col-md-3">
+                            <label for="price" class="font-weight-bold text-secondary">Price (AUD) <span class="text-danger">*</span></label>
+                            <div class="input-group shadow-sm">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text border-0">$</span>
+                                </div>
+                                <input type="number" name="price" id="price" min="0.01" max="9999" step="0.01"
+                                    class="form-control bg-light border-0" required inputmode="decimal"
+                                    value="<?= htmlspecialchars($form['price'], ENT_QUOTES, 'UTF-8')?>">
+                            </div>
+                        </div>
+                        <div class="form-group col-md-3">
                             <label for="publication_year" class="font-weight-bold text-secondary">Publication Year</label>
                             <input type="number" name="publication_year" id="publication_year" min="1450" max="2100"
                                 class="form-control bg-light border-0 shadow-sm" placeholder="e.g. 2024"
                                 value="<?= htmlspecialchars($form['publication_year'], ENT_QUOTES, 'UTF-8')?>">
                         </div>
-                        <div class="form-group col-md-4">
+                        <div class="form-group col-md-3">
                             <label for="isbn" class="font-weight-bold text-secondary">ISBN</label>
                             <input type="text" name="isbn" id="isbn" maxlength="20"
                                 class="form-control bg-light border-0 shadow-sm" placeholder="e.g. 9781098123456"
