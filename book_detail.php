@@ -12,6 +12,7 @@ if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
 require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/models/BookModel.php';
 require_once __DIR__ . '/models/ReviewModel.php';
+require_once __DIR__ . '/includes/shop_helpers.php';
 
 $bookId = (int)$_GET['id'];
 $bookModel = new BookModel($db);
@@ -130,6 +131,14 @@ require_once __DIR__ . '/includes/header.php';
                 Unknown Author
             <?php endif; ?>
         </h5>
+
+        <div class="buy-box mb-4">
+            <div>
+                <p class="mb-0 text-muted small text-uppercase font-weight-bold">Price</p>
+                <span class="price price-lg"><?= format_price($book['price'] ?? 0)?></span>
+                <small class="text-muted ml-1">AUD</small>
+            </div>
+        </div>
 
         <div class="row mb-4">
             <div class="col-md-4">

@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/session_init.php';
 require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/includes/Constants.php';
 require_once __DIR__ . '/models/BookModel.php';
+require_once __DIR__ . '/includes/shop_helpers.php';
 
 $bookModel = new BookModel($db);
 
@@ -116,6 +117,11 @@ else: ?>
                             <small class="text-muted d-block">(
                                 <?= $book['review_count']?> Reviews)
                             </small>
+                        </div>
+
+                        <div class="book-card-footer">
+                            <span class="price"><?= format_price($book['price'] ?? 0)?></span>
+                            <a href="book_detail.php?id=<?= (int)$book['id']?>" class="btn btn-sm btn-outline-primary">View</a>
                         </div>
                     </div>
                 </div>
