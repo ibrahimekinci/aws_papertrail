@@ -138,6 +138,19 @@ require_once __DIR__ . '/includes/header.php';
                 <span class="price price-lg"><?= format_price($book['price'] ?? 0)?></span>
                 <small class="text-muted ml-1">AUD</small>
             </div>
+            <?php if (!isset($_SESSION['user_id'])): ?>
+            <a href="login.php" class="btn btn-primary btn-lg">Login to buy</a>
+            <?php elseif (!is_admin()): ?>
+            <form action="cart_action.php" method="POST" class="add-to-cart-form">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')?>">
+                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="book_id" value="<?= $bookId?>">
+                <label for="add-qty" class="sr-only">Quantity</label>
+                <input type="number" id="add-qty" name="quantity" value="1" min="1" max="20"
+                    class="form-control qty-input" required>
+                <button type="submit" class="btn btn-primary btn-lg">Add to cart</button>
+            </form>
+            <?php endif; ?>
         </div>
 
         <div class="row mb-4">
