@@ -12,6 +12,7 @@ declare(strict_types=1);
  * - Drops and re-imports schema + seed data only when DB_FORCE_REINIT="true"
  * - Ensures users.role, php_sessions table, and optional seeded admin account exist
  * - Ensures shop schema (books.price, cart_items, orders, order_items) exists
+ * - Ensures customer phone/address and book publisher/edition/stock columns exist
  */
 
 $dbConfigPath = '/var/www/html/includes/db_config.php';
@@ -139,6 +140,29 @@ function ensure_shop_tables(mysqli $mysqli, string $dbName): void
         . ' CONSTRAINT `fk_order_items_book` FOREIGN KEY (`book_id`) REFERENCES `books` (`id`) ON DELETE SET NULL'
         . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+}
+
+/**
+ * Idempotent columns from the scenario that the original seed schema lacked:
+ * customer contact number and shipping address, and book publisher, edition and stock.
+ * Existing rows get NULL contact details, NULL publisher/edition and a demo stock of 10.
+ */
+function ensure_customer_and_catalog_columns(mysqli $mysqli, string $dbName): void
+{
+    $columns = [
+        ['users', 'phone', "ALTER TABLE `users` ADD COLUMN `phone` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `email`"],
+        ['users', 'address', "ALTER TABLE `users` ADD COLUMN `address` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `phone`"],
+        ['books', 'publisher', "ALTER TABLE `books` ADD COLUMN `publisher` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `isbn`"],
+        ['books', 'edition', "ALTER TABLE `books` ADD COLUMN `edition` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL AFTER `publisher`"],
+        ['books', 'stock', "ALTER TABLE `books` ADD COLUMN `stock` int NOT NULL DEFAULT 10 AFTER `price`"],
+    ];
+
+    foreach ($columns as [$table, $column, $ddl]) {
+        if (!column_exists($mysqli, $dbName, $table, $column)) {
+            $mysqli->query($ddl);
+            log_bootstrap('INFO', "Added missing {$table}.{$column} column.");
+        }
+    }
 }
 
 function ensure_sessions_table(mysqli $mysqli): void
@@ -414,6 +438,7 @@ try {
         ensure_sessions_table($mysqli);
         ensure_users_role_column($mysqli, $cfg['name']);
         ensure_shop_tables($mysqli, $cfg['name']);
+        ensure_customer_and_catalog_columns($mysqli, $cfg['name']);
         ensure_admin_user($mysqli);
         log_bootstrap('WARN', 'Database force re-initialization completed cleanly.');
     } elseif ($existingCount === 0) {
@@ -422,12 +447,14 @@ try {
         ensure_sessions_table($mysqli);
         ensure_users_role_column($mysqli, $cfg['name']);
         ensure_shop_tables($mysqli, $cfg['name']);
+        ensure_customer_and_catalog_columns($mysqli, $cfg['name']);
         ensure_admin_user($mysqli);
         log_bootstrap('INFO', 'Initial schema import, seed data load, and php_sessions setup completed.');
     } elseif ($existingCount === $expectedCount) {
         ensure_sessions_table($mysqli);
         ensure_users_role_column($mysqli, $cfg['name']);
         ensure_shop_tables($mysqli, $cfg['name']);
+        ensure_customer_and_catalog_columns($mysqli, $cfg['name']);
         ensure_admin_user($mysqli);
         log_bootstrap('INFO', "Database '{$cfg['name']}' is already initialized (DB_FORCE_REINIT=false). Existing data preserved; php_sessions verified.");
     } else {

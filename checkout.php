@@ -22,15 +22,25 @@ require_once __DIR__ . '/includes/Logger.php';
 require_once __DIR__ . '/includes/shop_helpers.php';
 require_once __DIR__ . '/models/CartModel.php';
 require_once __DIR__ . '/models/OrderModel.php';
+require_once __DIR__ . '/models/UserModel.php';
 
 $userId = (int)$_SESSION['user_id'];
 $cartModel = new CartModel($db);
 $orderModel = new OrderModel($db);
 
+// Start from the details saved on the customer's profile.
+$savedAddress = '';
+try {
+    $profile = (new UserModel($db))->findById($userId);
+    $savedAddress = (string)($profile['address'] ?? '');
+} catch (Exception $e) {
+    $savedAddress = '';
+}
+
 $errors = [];
 $form = [
     'customer_name' => (string)($_SESSION['full_name'] ?? ''),
-    'address' => '',
+    'address' => $savedAddress,
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

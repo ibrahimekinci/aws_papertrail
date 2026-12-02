@@ -36,6 +36,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $_SESSION['flash_error'] = 'That order or status is not valid.';
         }
+    } catch (DomainException $e) {
+        $_SESSION['flash_error'] = $e->getMessage();
     } catch (Throwable $e) {
         Logger::error('admin_orders.php status update failed', $e);
         $_SESSION['flash_error'] = 'Could not update the order status.';
@@ -120,7 +122,11 @@ require_once __DIR__ . '/includes/header.php';
                     <td data-label="Total" class="text-right"><span class="price"><?= format_price($order['total'])?></span></td>
                     <td data-label="Status">
                         <div class="mb-2"><?= order_status_badge((string)$order['status'])?></div>
-                        <form action="admin_orders.php<?= $filter !== '' ? '?status=' . urlencode($filter) : ''?>" method="POST" class="status-form">
+                        <?php if ($order['status'] === 'cancelled'): ?>
+                        <small class="text-muted">Cancelled orders are final. Stock was returned.</small>
+                        <?php else: ?>
+                        <form action="admin_orders.php<?= $filter !== '' ? '?status=' . urlencode($filter) : ''?>" method="POST" class="status-form"
+                            onsubmit="return this.status.value !== 'cancelled' || confirm('Cancel this order? Stock goes back on the shelf and this cannot be undone.');">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')?>">
                             <input type="hidden" name="order_id" value="<?= $oid?>">
                             <label for="status-<?= $oid?>" class="sr-only">Status for order #<?= $oid?></label>
@@ -133,6 +139,7 @@ require_once __DIR__ . '/includes/header.php';
                             </select>
                             <button type="submit" class="btn btn-sm btn-primary">Save</button>
                         </form>
+                        <?php endif; ?>
                     </td>
                 </tr>
                 <?php endforeach; ?>

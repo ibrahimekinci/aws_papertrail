@@ -9,6 +9,8 @@ if (!isset($_SESSION['user_id'])) {
 require_once __DIR__ . '/includes/Constants.php';
 require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/models/UserModel.php';
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/validation.php';
 
 $userModel = new UserModel($db);
 $userId = $_SESSION['user_id'];
@@ -23,29 +25,47 @@ if (!$user) {
 $error = '';
 $success = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+$isCustomer = ($user['role'] ?? 'customer') !== 'admin';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !verify_csrf($_POST['csrf_token'] ?? null)) {
+    http_response_code(403);
+    $error = 'Your session expired. Please refresh the page and try again.';
+}
+elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['update_profile'])) {
         $fullName = trim($_POST['full_name'] ?? '');
         $email = trim($_POST['email'] ?? '');
+        $phone = trim($_POST['phone'] ?? '');
+        $address = trim($_POST['address'] ?? '');
 
-        if (empty($fullName) || empty($email)) {
+        if (empty($fullName) || empty($email) || ($isCustomer && ($phone === '' || $address === ''))) {
             $error = Constants::MSG_ERR_REQUIRED_FIELDS;
+        }
+        elseif (($error = validate_full_name($fullName)) !== ''
+            || ($error = validate_email_address($email)) !== ''
+            || ($phone !== '' && ($error = validate_phone($phone)) !== '')
+            || ($address !== '' && ($error = validate_address($address)) !== '')) {
+            // $error holds the first problem found
         }
         else {
             try {
-                // check existing email
-                if ($email !== $user['email'] && $userModel->findByEmail($email)) {
+                // check existing email (including deactivated accounts, since email is unique)
+                if ($userModel->emailTaken($email, (int)$userId)) {
                     $error = Constants::MSG_ERR_EMAIL_EXISTS;
                 }
                 else {
                     $userModel->update($userId, [
                         'full_name' => $fullName,
-                        'email' => $email
+                        'email' => $email,
+                        'phone' => $phone,
+                        'address' => $address,
                     ]);
                     $success = "Profile updated successfully!";
                     $_SESSION['full_name'] = $fullName;
                     $user['full_name'] = $fullName;
                     $user['email'] = $email;
+                    $user['phone'] = $phone;
+                    $user['address'] = $address;
                 }
             }
             catch (Exception $e) {
@@ -92,6 +112,9 @@ require_once __DIR__ . '/includes/header.php';
     <div class="col-md-3 mb-4">
         <div class="list-group shadow-sm border-0">
             <a href="profile.php" class="list-group-item list-group-item-action font-weight-bold active p-3">Profile</a>
+            <?php if ($isCustomer): ?>
+            <a href="orders.php" class="list-group-item list-group-item-action p-3">My Orders</a>
+            <?php endif; ?>
             <a href="favorites.php" class="list-group-item list-group-item-action p-3">My Favourites</a>
             <a href="my_reviews.php" class="list-group-item list-group-item-action p-3">My Reviews</a>
             <a href="logout.php" class="list-group-item list-group-item-action text-danger p-3">Logout</a>
@@ -121,6 +144,7 @@ endif; ?>
             </div>
             <div class="card-body px-4 pb-4">
                 <form action="profile.php" method="POST">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')?>">
                     <div class="form-group row">
                         <label for="full_name" class="col-sm-3 col-form-label font-weight-bold text-secondary">Profile
                             Name</label>
@@ -140,11 +164,30 @@ endif; ?>
                         </div>
                     </div>
 
+                    <div class="form-group row">
+                        <label for="phone" class="col-sm-3 col-form-label font-weight-bold text-secondary">Contact
+                            Number</label>
+                        <div class="col-sm-9">
+                            <input type="tel" name="phone" class="form-control bg-light border-0 shadow-sm" id="phone"
+                                maxlength="25" autocomplete="tel" placeholder="e.g. 0412 345 678" <?= $isCustomer ? 'required' : ''?>
+                                value="<?= htmlspecialchars((string)($user['phone'] ?? ''), ENT_QUOTES, 'UTF-8')?>">
+                        </div>
+                    </div>
+
+                    <div class="form-group row">
+                        <label for="address" class="col-sm-3 col-form-label font-weight-bold text-secondary">Shipping
+                            Address</label>
+                        <div class="col-sm-9">
+                            <textarea name="address" id="address" rows="2" maxlength="500" autocomplete="street-address"
+                                class="form-control bg-light border-0 shadow-sm" placeholder="Street, suburb, state, postcode"
+                                <?= $isCustomer ? 'required' : ''?>><?= htmlspecialchars((string)($user['address'] ?? ''), ENT_QUOTES, 'UTF-8')?></textarea>
+                        </div>
+                    </div>
+
                     <div class="row">
                         <div class="col-sm-9 offset-sm-3">
                             <button type="submit" name="update_profile"
-                                class="btn btn-primary font-weight-bold shadow-sm px-4">Update Profile Name
-                                Button</button>
+                                class="btn btn-primary font-weight-bold shadow-sm px-4">Save details</button>
                         </div>
                     </div>
                 </form>
@@ -159,6 +202,7 @@ endif; ?>
             </div>
             <div class="card-body px-4 pb-4">
                 <form action="profile.php" method="POST">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')?>">
                     <div class="form-group row">
                         <label for="current_password"
                             class="col-sm-4 col-form-label font-weight-bold text-secondary">Current Password</label>

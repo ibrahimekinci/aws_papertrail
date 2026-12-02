@@ -9,6 +9,7 @@ if (isset($_SESSION['user_id'])) {
 require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/models/UserModel.php';
 require_once __DIR__ . '/includes/Logger.php';
+require_once __DIR__ . '/includes/auth.php';
 
 $error = '';
 
@@ -16,7 +17,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    if (empty($email) || empty($password)) {
+    if (!verify_csrf($_POST['csrf_token'] ?? null)) {
+        http_response_code(403);
+        $error = 'Your session expired. Please refresh the page and try again.';
+    }
+    elseif (empty($email) || empty($password)) {
         $error = "Please fill in all required fields.";
     }
     else {
@@ -31,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['user_id'] = (int)$user['id'];
                 $_SESSION['full_name'] = $user['full_name'];
                 $_SESSION['role'] = $role;
+                unset($_SESSION['csrf_token']); // fresh token for the logged-in session
 
                 Logger::info("User successfully signed in. User ID: " . $user['id'] . ", Role: " . $role);
 
@@ -84,6 +90,7 @@ endif; ?>
 endif; ?>
 
                 <form action="login.php" method="POST">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')?>">
                     <div class="form-group">
                         <label for="email" class="font-weight-bold text-secondary">Email Address</label>
                         <input type="email" name="email" id="email"

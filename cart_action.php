@@ -57,26 +57,32 @@ try {
     switch ($action) {
         case 'add':
             $redirect = 'book_detail.php?id=' . $bookId;
+            $requested = max(1, $quantity);
             $before = $cartModel->getQuantity($userId, $bookId);
-            $after = $cartModel->add($userId, $bookId, $quantity);
+            try {
+                $after = $cartModel->add($userId, $bookId, $requested);
+            } catch (DomainException $e) {
+                $_SESSION['flash_error'] = $e->getMessage();
+                break;
+            }
             if ($after === 0) {
                 $_SESSION['flash_error'] = 'That book is no longer available.';
                 $redirect = 'index.php';
             } elseif ($after === $before) {
-                $_SESSION['flash_error'] = 'You already have the maximum of ' . CartModel::MAX_PER_BOOK . ' copies of this book in your cart.';
-            } elseif ($before + max(1, $quantity) > CartModel::MAX_PER_BOOK) {
-                $_SESSION['flash_success'] = 'Added to cart. Quantity capped at ' . CartModel::MAX_PER_BOOK . ' copies per book.';
+                $_SESSION['flash_error'] = 'You already have the most copies of this book we can sell you (' . $after . ') in your cart.';
+            } elseif ($after < $before + $requested) {
+                $_SESSION['flash_success'] = 'Added to cart. We set the quantity to ' . $after . ', the most we can sell you right now.';
             } else {
                 $_SESSION['flash_success'] = 'Added to your cart.';
             }
             break;
 
         case 'update':
-            if ($quantity > CartModel::MAX_PER_BOOK) {
-                $cartModel->setQuantity($userId, $bookId, CartModel::MAX_PER_BOOK);
-                $_SESSION['flash_error'] = 'You can order up to ' . CartModel::MAX_PER_BOOK . ' copies per book, so we set it to ' . CartModel::MAX_PER_BOOK . '.';
-            } elseif ($cartModel->setQuantity($userId, $bookId, $quantity) === 0) {
+            $stored = $cartModel->setQuantity($userId, $bookId, $quantity);
+            if ($stored === 0) {
                 $_SESSION['flash_success'] = 'Item removed from your cart.';
+            } elseif ($stored < $quantity) {
+                $_SESSION['flash_error'] = 'We can only sell you ' . $stored . ' of this book right now, so we set it to ' . $stored . '.';
             } else {
                 $_SESSION['flash_success'] = 'Cart updated.';
             }

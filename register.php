@@ -10,17 +10,34 @@ require_once __DIR__ . '/includes/Constants.php';
 require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/models/UserModel.php';
 require_once __DIR__ . '/includes/Logger.php';
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/validation.php';
 
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $fullName = trim($_POST['full_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
+    $phone = trim($_POST['phone'] ?? '');
+    $address = trim($_POST['address'] ?? '');
     $password = $_POST['password'] ?? '';
     $confirmPassword = $_POST['confirm_password'] ?? '';
 
-    if (empty($fullName) || empty($email) || empty($password) || empty($confirmPassword)) {
+    if (!verify_csrf($_POST['csrf_token'] ?? null)) {
+        http_response_code(403);
+        $error = 'Your session expired. Please refresh the page and try again.';
+    }
+    elseif ($fullName === '' || $email === '' || $phone === '' || $address === '' || $password === '' || $confirmPassword === '') {
         $error = Constants::MSG_ERR_REQUIRED_FIELDS;
+    }
+    elseif (($error = validate_full_name($fullName)) !== ''
+        || ($error = validate_email_address($email)) !== ''
+        || ($error = validate_phone($phone)) !== ''
+        || ($error = validate_address($address)) !== '') {
+        // $error already holds the first problem found
+    }
+    elseif (strlen($password) < 8) {
+        $error = 'Password must be at least 8 characters.';
     }
     elseif ($password !== $confirmPassword) {
         $error = Constants::MSG_ERR_PASSWORDS_MATCH;
@@ -28,13 +45,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     else {
         try {
             $userModel = new UserModel($db);
-            if ($userModel->findByEmail($email)) {
+            if ($userModel->emailTaken($email)) {
                 $error = Constants::MSG_ERR_EMAIL_EXISTS;
             }
             else {
                 $userId = $userModel->create([
                     'full_name' => $fullName,
                     'email' => $email,
+                    'phone' => $phone,
+                    'address' => $address,
                     'password' => $password
                 ]);
 
@@ -81,6 +100,7 @@ require_once __DIR__ . '/includes/header.php';
 endif; ?>
 
                 <form action="register.php" method="POST">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8')?>">
                     <div class="form-group">
                         <label for="full_name" class="font-weight-bold text-secondary">Full Name</label>
                         <input type="text" name="full_name" id="full_name"
@@ -96,9 +116,25 @@ endif; ?>
                     </div>
 
                     <div class="form-group">
+                        <label for="phone" class="font-weight-bold text-secondary">Contact Number</label>
+                        <input type="tel" name="phone" id="phone" maxlength="25" autocomplete="tel"
+                            class="form-control form-control-lg bg-light border-0 shadow-sm" required
+                            placeholder="e.g. 0412 345 678"
+                            value="<?= htmlspecialchars($_POST['phone'] ?? '', ENT_QUOTES, 'UTF-8')?>">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="address" class="font-weight-bold text-secondary">Shipping Address</label>
+                        <textarea name="address" id="address" rows="2" maxlength="500" autocomplete="street-address"
+                            class="form-control bg-light border-0 shadow-sm" required
+                            placeholder="Street, suburb, state, postcode"><?= htmlspecialchars($_POST['address'] ?? '', ENT_QUOTES, 'UTF-8')?></textarea>
+                    </div>
+
+                    <div class="form-group">
                         <label for="password" class="font-weight-bold text-secondary">Password</label>
-                        <input type="password" name="password" id="password"
+                        <input type="password" name="password" id="password" minlength="8" autocomplete="new-password"
                             class="form-control form-control-lg bg-light border-0 shadow-sm" required>
+                        <small class="form-text text-muted">At least 8 characters.</small>
                     </div>
 
                     <div class="form-group mb-4">
