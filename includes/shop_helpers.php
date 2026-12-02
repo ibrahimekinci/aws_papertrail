@@ -11,6 +11,19 @@ function format_price($amount): string
     return htmlspecialchars('$' . number_format((float)$amount, 2), ENT_QUOTES, 'UTF-8');
 }
 
+/** "In stock", "Only N left" or "Out of stock" as a small coloured label. */
+function stock_badge($stock): string
+{
+    $stock = (int)$stock;
+    if ($stock <= 0) {
+        return '<span class="stock-badge stock-out">Out of stock</span>';
+    }
+    if ($stock <= 3) {
+        return '<span class="stock-badge stock-low">Only ' . $stock . ' left</span>';
+    }
+    return '<span class="stock-badge stock-in">In stock</span>';
+}
+
 function order_status_badge(string $status): string
 {
     $map = [

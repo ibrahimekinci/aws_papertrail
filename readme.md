@@ -6,39 +6,38 @@ Paper Trail Books is a small online book shop for tech books. You can look at bo
 
 ## Quick answers
 
-**What is it?**
-A website that sells tech books. It is built with PHP 8.3, Apache, MySQL 8.4 and Bootstrap 4.6.
+### 1.1 What do we want to accomplish with our application?
+We want the website to be reliable, fast and keep running when heaps of customers are visiting at the same time by running it on a cloud server (AWS). Our main goal is to ease the staff and customers by automating the manual bookshop work. We want customers to find books, check its price, stock and order it in just a couple clicks. We also want to let staff monitor books, add books with ease, update stock, get customer details in one place.
 
-**What is it for?**
-It is a class project. It shows how a normal web app can run in the cloud without keeping anything on one server. Sessions live in the database and uploaded pictures live on shared storage, so you can run many copies of the app at the same time.
+### 1.2 What is its purpose?
+The main purpose is to make buying and selling books quicker and easier for its staff and the customers. Our implementation demonstrates a secure cloud, cost effective cloud design, a managed database, shared file storage, and encrypted connections. As per the business want and need (Australian Institute of Technology, n.d.).
 
-**Who uses it?**
-- **Customers** look at books, save favourites, write reviews, fill a cart and place orders.
-- **Admins** add and delete books, set prices and move orders along (placed, shipped, completed, cancelled).
-- **Guests** (not logged in) can look and search, but must log in to buy.
+### 1.3 Whom does it serve?
+The application mostly serves two user groups which are customers and administrators. The customers can browse, search, learn about books and buy books with ease. The authorised staff can add, remove or update books details. Other than that, business owners will also be in advantage as research shows that a good website builds customer loyalty (Otim & Grover, 2006).
 
-**What data does it keep?**
-- Books, authors, categories and prices
-- User accounts (name, email, role) and password hashes, never plain passwords
-- Favourites and reviews
-- Carts and orders (the name and delivery address typed at checkout, the books, prices and total)
-- Login sessions
-- **No card or bank details.** Payment is fake (see below).
+### 1.4 What kind of data will it collect?
+The database keeps book titles, authors, categories, book relationships, user accounts, password hashes, favourites, reviews, cart and login sessions. Uploaded images are stored as files in the cloud rather than in the database. It also keeps customer contact numbers and shipping addresses, and every order with its books, prices, total and delivery address. A complete bookstore will also need a secure payment, however we haven’t finished the payment technical side. That being said, real card numbers are not collected by this demonstrated version.
 
-**Where are the users?**
-Mostly in Australia, so prices are in AUD. The app itself runs in one AWS region, set when you deploy it.
+### 1.5 Where is the user base located
+Most of our customers are in Australia, so prices are shown in Australian dollars. The AWS infrastructure is hosted in Stockholm, the main reason is because the university AWS account blocks the Sydney region through AWS.
 
 ## What it can do
 
-- **Browse and search.** Look by category, sort by Top Rated, Newest or A-Z, and search by title, author or ISBN. Every book shows its price.
-- **Accounts.** Sign up, log in, log out, change your profile and password.
+- **Browse and search.** Look by category, sort by Top Rated, Newest or A-Z, and search by title, author or ISBN. Every book shows its price. The book page also shows the publisher, edition and whether it's in stock.
+- **Accounts.** Sign up with your name, email, contact number and shipping address. Log in, log out, and change your details and password on your profile.
 - **Favourites and reviews.** Tap the heart to save a book. Write, edit or delete your own reviews.
-- **Shopping cart.** On a book page, press **Add to cart**. Guests see **Login to buy** instead. You can have up to 20 copies of one book. In the cart (`cart.php`) you can change how many you want or remove a book. A summary box shows the total.
-- **Checkout.** `checkout.php` asks for your full name and delivery address. That's it.
+- **Shopping cart.** On a book page, press **Add to cart**. Guests see **Login to buy** instead. You can have up to 20 copies of one book, and never more than the shop has in stock. Sold-out books show **Out of stock** and can't be added. In the cart (`cart.php`) you can change how many you want or remove a book. A summary box shows the total.
+- **Checkout.** `checkout.php` asks for your full name and delivery address. Your saved address is already filled in. If a book sells out while it's in your cart, checkout stops and tells you.
 - **My Orders.** `orders.php` shows your past orders with a coloured status badge.
-- **Admin: books.** `admin.php` adds a book with a cover picture and a **Price (AUD)** from 0.01 to 9999. Admins can delete a book from its page.
-- **Admin: orders.** `admin_orders.php` lists every order with the customer, the books and the total. The admin picks a new status from a dropdown and presses Save.
-- **Header.** Customers see a **Cart** button with a number on it. Admins see an **Orders** button. "My Orders" is in the account menu.
+- **Admin: books.** `admin_books.php` lists every book with its price and stock. From there an admin can **add** (`admin.php`), **edit** (`admin_book_edit.php`) or **delete** a book. Admins can set the title, authors, category, price, stock, publisher, edition, year, ISBN, description and cover.
+- **Admin: categories.** `admin_categories.php` adds, renames and deletes categories. A category can only be deleted when no books are in it.
+- **Admin: customers.** `admin_customers.php` lists customers with their contact details and orders. An admin can edit a customer's details (`admin_customer_edit.php`) or **deactivate** the account. A deactivated customer is logged out and can't log back in, but their orders are kept. They can be reactivated later.
+- **Admin: orders.** `admin_orders.php` lists every order with the customer, the books and the total. The admin picks a new status from a dropdown and presses Save. Cancelling an order puts the books back in stock, and a cancelled order can't be reopened.
+- **Header.** Customers see a **Cart** button with a number on it. Admins see a **Manage** menu (Books, Categories, Customers, Orders) and **+ Add Book**. "My Orders" is in the account menu.
+
+### Things the scenario asks for that we left out
+
+The scenario's admin diagram has "add/delete credit card". We didn't build it on purpose. Payment is simulated, so the shop never stores card details at all (see below).
 
 ### The payment is pretend
 
@@ -53,6 +52,9 @@ A real shop should not take card numbers on its own server. It would send people
 | Table / column | What it holds |
 |---|---|
 | `books.price` | Price in AUD, `decimal(8,2)`, default 29.95. Old books get demo prices the first time this column is added. |
+| `books.stock` | How many copies are left. Default 10. Goes down when someone orders and back up when an order is cancelled. |
+| `books.publisher`, `books.edition` | Text, can be empty. Admins fill them in on the Edit page. |
+| `users.phone`, `users.address` | The customer's contact number and shipping address. Asked for at sign-up. Older accounts start empty and fill them in on their profile. |
 | `cart_items` | `user_id`, `book_id`, `quantity` (1 to 20). One row per user and book. |
 | `orders` | `id`, `user_id`, `customer_name`, `address`, `total`, `status`, `created_at`. Status is `placed`, `shipped`, `completed` or `cancelled`. |
 | `order_items` | `order_id`, `book_id`, `title`, `unit_price`, `quantity`. Title and price are copied when you order, so old orders stay right even if a book changes or gets deleted. |
@@ -62,11 +64,12 @@ All of them use foreign keys. When `DB_FORCE_REINIT=true`, these tables are drop
 ## How it stays safe
 
 - Every database query uses prepared statements.
-- Every form that changes something (POST) has a CSRF token. A POST without a good token gets `403`.
+- Every form that changes something (POST) has a CSRF token, including login and sign-up. A POST without a good token gets `403`.
 - Everything shown on a page is escaped with `htmlspecialchars`.
 - Prices come from the `books` table when you order. Prices sent by the browser are ignored.
-- The whole order is saved in one transaction. It saves all of it or none of it.
-- Admins can't buy. Customers can't open admin pages.
+- The whole order is saved in one transaction, stock included. It saves all of it or none of it, and two people can't buy the last copy at the same time.
+- Admins can't buy. Customers can't open admin pages. Admins can't see passwords.
+- Every page checks that the logged-in account is still active.
 - No passwords or keys are in the code. Put them in environment variables. On AWS use Secrets Manager. Don't commit `.env`.
 
 ## What you need
@@ -107,6 +110,8 @@ Run the second line too, so the next restart does not wipe everything again.
 - Port 8080 busy? Change `127.0.0.1:8080:80` in `docker-compose.yml` to something like `127.0.0.1:8081:80`.
 - Want to test as an admin and a customer at once? Use one normal window and one private window.
 - Admin accounts don't get a cart. Use a customer account to try buying.
+- Want to see "Out of stock"? Edit a book and set **Copies in stock** to 0.
+- Passwords need at least 8 characters.
 - Keep `DB_FORCE_REINIT` set to `false` on AWS, or every new task will wipe the database.
 
 ## Environment variables
@@ -131,3 +136,9 @@ Run the second line too, so the next restart does not wipe everything again.
 - **Shared covers.** Uploaded covers go to `UPLOAD_DIR`, which is an EFS mount. The covers that ship with the app stay in `images/book_covers/`.
 - **Health and logs.** `health.php` answers `200 OK` without touching the database. Logs go to stderr, so CloudWatch picks them up.
 - **Safe startup.** The startup script takes a MySQL lock first, so two tasks starting together don't both try to set up the database.
+
+## References
+
+Australian Institute of Technology (n.d.) *PGM3002 Cloud Computing, Assessment Briefs 1–3: Paper Trail Books*. Unpublished course material.
+
+Otim, S. and Grover, V. (2006) 'An empirical study on Web-based services and customer loyalty', *European Journal of Information Systems*, 15(6), pp. 527–541. doi:10.1057/palgrave.ejis.3000652.

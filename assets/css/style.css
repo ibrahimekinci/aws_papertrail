@@ -768,3 +768,89 @@ footer .border-secondary {
         max-width: 100%;
     }
 }
+
+/* ---------- Stock labels ---------- */
+
+.stock-badge {
+    display: inline-block;
+    padding: 0.2em 0.65em;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.stock-in  { background: #DCFCE7; color: #14532D; }
+.stock-low { background: #FEF3C7; color: #78350F; }
+.stock-out { background: #FEE2E2; color: #7F1D1D; }
+
+/* ---------- Admin tables (books, categories, customers) ---------- */
+
+.admin-table {
+    overflow: hidden;
+}
+
+.admin-table .table th {
+    border-top: 0;
+    background: var(--surface-sunk);
+    color: var(--ink);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.admin-table .table td {
+    vertical-align: middle;
+    border-color: var(--border-color);
+}
+
+.admin-thumb {
+    width: 44px;
+    height: 60px;
+    object-fit: cover;
+    border-radius: 4px;
+    background: var(--surface-sunk);
+    flex: 0 0 auto;
+}
+
+.inline-edit {
+    display: flex;
+    gap: 0.4rem;
+    min-width: 14rem;
+}
+
+@media (max-width: 767.98px) {
+    .admin-table .table thead {
+        display: none;
+    }
+
+    .admin-table .table,
+    .admin-table .table tbody,
+    .admin-table .table tr,
+    .admin-table .table td {
+        display: block;
+        width: 100%;
+    }
+
+    .admin-table .table tr {
+        padding: 0.75rem 1rem;
+        border-top: 1px solid var(--border-color);
+    }
+
+    .admin-table .table td {
+        border: 0;
+        padding: 0.35rem 0;
+        text-align: left !important;
+    }
+
+    .admin-table .table td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--muted);
+    }
+}
+
+.row-inactive td {
+    opacity: 0.65;
+}

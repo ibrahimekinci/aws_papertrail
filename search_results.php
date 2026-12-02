@@ -120,6 +120,7 @@ else: ?>
 
                         <div class="book-card-footer">
                             <span class="price"><?= format_price($book['price'] ?? 0)?></span>
+                            <?= (int)($book['stock'] ?? 1) <= 0 ? stock_badge(0) : ''?>
                             <a href="book_detail.php?id=<?= (int)$book['id']?>" class="btn btn-sm btn-outline-primary">View</a>
                         </div>
                     </div>

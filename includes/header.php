@@ -67,8 +67,15 @@ if (isset($_SESSION['user_id']) && !is_admin() && isset($db) && $db instanceof m
                 <ul class="navbar-nav ml-auto align-items-lg-center">
                     <?php if (isset($_SESSION['user_id'])): ?>
                     <?php if (is_admin()): ?>
-                    <li class="nav-item mr-lg-2 my-1 my-lg-0">
-                        <a class="btn btn-outline-light btn-sm font-weight-bold" href="admin_orders.php">Orders</a>
+                    <li class="nav-item dropdown mr-lg-2 my-1 my-lg-0">
+                        <a class="btn btn-outline-light btn-sm font-weight-bold dropdown-toggle" href="#" id="manageDropdown"
+                            role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Manage</a>
+                        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="manageDropdown">
+                            <a class="dropdown-item" href="admin_books.php">Books</a>
+                            <a class="dropdown-item" href="admin_categories.php">Categories</a>
+                            <a class="dropdown-item" href="admin_customers.php">Customers</a>
+                            <a class="dropdown-item" href="admin_orders.php">Orders</a>
+                        </div>
                     </li>
                     <li class="nav-item mr-lg-2 my-1 my-lg-0">
                         <a class="btn btn-warning btn-sm font-weight-bold text-dark" href="admin.php">+ Add Book</a>
@@ -99,6 +106,7 @@ if (isset($_SESSION['user_id']) && !is_admin() && isset($db) && $db instanceof m
                         <div class="dropdown-menu dropdown-menu-right" aria-labelledby="accountDropdown">
                             <a class="dropdown-item" href="profile.php">Profile</a>
                             <?php if (is_admin()): ?>
+                            <a class="dropdown-item" href="admin_books.php">Manage Books</a>
                             <a class="dropdown-item" href="admin_orders.php">Manage Orders</a>
                             <?php else: ?>
                             <a class="dropdown-item" href="orders.php">My Orders</a>

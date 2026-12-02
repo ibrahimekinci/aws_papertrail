@@ -14,28 +14,36 @@ class CartModel extends BaseModel
 
     /**
      * Adds a book to the cart. If it is already there, the quantity is added on top,
-     * capped at MAX_PER_BOOK. Returns the resulting quantity, or 0 if the book does not exist.
+     * capped at MAX_PER_BOOK and at the copies in stock. Returns the resulting quantity,
+     * or 0 if the book does not exist.
+     *
+     * @throws DomainException when the book is out of stock (message is safe to show)
      */
     public function add(int $userId, int $bookId, int $quantity = 1): int
     {
         $quantity = max(1, min(self::MAX_PER_BOOK, $quantity));
 
         try {
-            $stmtBook = $this->db->prepare("SELECT 1 FROM books WHERE id = ? AND is_deleted = 0 LIMIT 1");
+            $stmtBook = $this->db->prepare("SELECT stock FROM books WHERE id = ? AND is_deleted = 0 LIMIT 1");
             if (!$stmtBook) {
                 throw new Exception("Prepare failed: " . $this->db->error);
             }
             $stmtBook->bind_param("i", $bookId);
             $stmtBook->execute();
             $res = $stmtBook->get_result();
-            $bookExists = $res && $res->fetch_row() !== null;
+            $book = $res ? $res->fetch_assoc() : null;
             $stmtBook->close();
 
-            if (!$bookExists) {
+            if (!$book) {
                 return 0;
             }
+            $stock = (int)$book['stock'];
+            if ($stock <= 0) {
+                throw new DomainException('Sorry, this book is out of stock.');
+            }
 
-            $max = self::MAX_PER_BOOK;
+            $max = min(self::MAX_PER_BOOK, $stock);
+            $quantity = min($quantity, $max);
             $sql = "INSERT INTO cart_items (user_id, book_id, quantity, created_at)
                     VALUES (?, ?, ?, CURRENT_TIMESTAMP)
                     ON DUPLICATE KEY UPDATE quantity = LEAST(quantity + ?, ?), updated_at = CURRENT_TIMESTAMP";
@@ -48,6 +56,9 @@ class CartModel extends BaseModel
             $stmt->close();
 
             return $this->getQuantity($userId, $bookId);
+        }
+        catch (DomainException $e) {
+            throw $e;
         }
         catch (Exception $e) {
             Logger::error("CartModel add", $e);
@@ -81,7 +92,7 @@ class CartModel extends BaseModel
     public function getItems(int $userId): array
     {
         try {
-            $sql = "SELECT ci.book_id, ci.quantity, b.title, b.price, b.cover_image_url,
+            $sql = "SELECT ci.book_id, ci.quantity, b.title, b.price, b.stock, b.cover_image_url,
                            (b.price * ci.quantity) AS line_total
                     FROM cart_items ci
                     JOIN books b ON b.id = ci.book_id AND b.is_deleted = 0
@@ -134,8 +145,8 @@ class CartModel extends BaseModel
     }
 
     /**
-     * Sets the quantity for a line. 0 or less removes it; anything above MAX_PER_BOOK is capped.
-     * Returns the stored quantity (0 when removed).
+     * Sets the quantity for a line. 0 or less removes it; anything above MAX_PER_BOOK
+     * or the copies in stock is capped. Returns the stored quantity (0 when removed).
      */
     public function setQuantity(int $userId, int $bookId, int $quantity): int
     {
@@ -143,9 +154,25 @@ class CartModel extends BaseModel
             $this->remove($userId, $bookId);
             return 0;
         }
-        $quantity = min(self::MAX_PER_BOOK, $quantity);
 
         try {
+            $stmtStock = $this->db->prepare("SELECT stock FROM books WHERE id = ? AND is_deleted = 0 LIMIT 1");
+            if (!$stmtStock) {
+                throw new Exception("Prepare failed: " . $this->db->error);
+            }
+            $stmtStock->bind_param("i", $bookId);
+            $stmtStock->execute();
+            $resStock = $stmtStock->get_result();
+            $book = $resStock ? $resStock->fetch_assoc() : null;
+            $stmtStock->close();
+
+            $stock = $book ? (int)$book['stock'] : 0;
+            if ($stock <= 0) {
+                // Nothing left to sell: drop the line rather than keep an unbuyable item.
+                $this->remove($userId, $bookId);
+                return 0;
+            }
+            $quantity = min(self::MAX_PER_BOOK, $stock, $quantity);
             $sql = "UPDATE cart_items SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND book_id = ?";
             $stmt = $this->db->prepare($sql);
             if (!$stmt) {

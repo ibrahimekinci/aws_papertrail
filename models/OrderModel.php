@@ -23,7 +23,7 @@ class OrderModel extends BaseModel
         $this->db->begin_transaction();
         try {
             // Lock the cart rows so a double submit can't create two orders from one cart.
-            $sql = "SELECT ci.book_id, ci.quantity, b.title, b.price
+            $sql = "SELECT ci.book_id, ci.quantity, b.title, b.price, b.stock
                     FROM cart_items ci
                     JOIN books b ON b.id = ci.book_id AND b.is_deleted = 0
                     WHERE ci.user_id = ?
@@ -44,6 +44,16 @@ class OrderModel extends BaseModel
 
             if (empty($lines)) {
                 throw new DomainException('Your cart is empty.');
+            }
+
+            // Stock rows are locked by FOR UPDATE above, so this check can't race another checkout.
+            foreach ($lines as $line) {
+                if ((int)$line['quantity'] > (int)$line['stock']) {
+                    $left = max(0, (int)$line['stock']);
+                    throw new DomainException($left === 0
+                        ? '"' . $line['title'] . '" just sold out. Please remove it from your cart.'
+                        : 'Only ' . $left . ' of "' . $line['title'] . '" left. Please lower the quantity in your cart.');
+                }
             }
 
             // Work in cents to avoid floating point drift.
@@ -80,6 +90,18 @@ class OrderModel extends BaseModel
                 $stmtItem->execute();
             }
             $stmtItem->close();
+
+            $stmtStock = $this->db->prepare("UPDATE books SET stock = stock - ? WHERE id = ?");
+            if (!$stmtStock) {
+                throw new Exception("Prepare failed: " . $this->db->error);
+            }
+            foreach ($lines as $line) {
+                $qty = (int)$line['quantity'];
+                $bookId = (int)$line['book_id'];
+                $stmtStock->bind_param("ii", $qty, $bookId);
+                $stmtStock->execute();
+            }
+            $stmtStock->close();
 
             $stmtClear = $this->db->prepare("DELETE FROM cart_items WHERE user_id = ?");
             if (!$stmtClear) {
@@ -160,7 +182,11 @@ class OrderModel extends BaseModel
 
     /**
      * Changes an order's status. Only the four known statuses are allowed.
+     * Cancelling puts the copies back in stock, and a cancelled order is final
+     * (reopening it could oversell books that were since bought by someone else).
      * Returns false if the status is invalid or the order does not exist.
+     *
+     * @throws DomainException when trying to reopen a cancelled order (message is safe to show)
      */
     public function updateStatus(int $orderId, string $status): bool
     {
@@ -168,18 +194,29 @@ class OrderModel extends BaseModel
             return false;
         }
 
+        $this->db->begin_transaction();
         try {
-            $stmtCheck = $this->db->prepare("SELECT 1 FROM orders WHERE id = ? LIMIT 1");
+            $stmtCheck = $this->db->prepare("SELECT status FROM orders WHERE id = ? LIMIT 1 FOR UPDATE");
             if (!$stmtCheck) {
                 throw new Exception("Prepare failed: " . $this->db->error);
             }
             $stmtCheck->bind_param("i", $orderId);
             $stmtCheck->execute();
             $res = $stmtCheck->get_result();
-            $exists = $res && $res->fetch_row() !== null;
+            $row = $res ? $res->fetch_assoc() : null;
             $stmtCheck->close();
-            if (!$exists) {
+            if (!$row) {
+                $this->db->rollback();
                 return false;
+            }
+
+            $current = (string)$row['status'];
+            if ($current === $status) {
+                $this->db->commit();
+                return true;
+            }
+            if ($current === 'cancelled') {
+                throw new DomainException('Order #' . $orderId . ' is cancelled and cannot be reopened.');
             }
 
             $stmt = $this->db->prepare("UPDATE orders SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
@@ -189,9 +226,30 @@ class OrderModel extends BaseModel
             $stmt->bind_param("si", $status, $orderId);
             $stmt->execute();
             $stmt->close();
+
+            if ($status === 'cancelled') {
+                $stmtRestock = $this->db->prepare(
+                    "UPDATE books b JOIN order_items oi ON oi.book_id = b.id
+                     SET b.stock = b.stock + oi.quantity
+                     WHERE oi.order_id = ?"
+                );
+                if (!$stmtRestock) {
+                    throw new Exception("Prepare failed: " . $this->db->error);
+                }
+                $stmtRestock->bind_param("i", $orderId);
+                $stmtRestock->execute();
+                $stmtRestock->close();
+            }
+
+            $this->db->commit();
             return true;
         }
+        catch (DomainException $e) {
+            $this->db->rollback();
+            throw $e;
+        }
         catch (Exception $e) {
+            $this->db->rollback();
             Logger::error("OrderModel updateStatus", $e);
             throw new Exception("A database error occurred. We have logged the issue.");
         }
